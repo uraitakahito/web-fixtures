@@ -9,7 +9,7 @@
     "With 7, the docs build the same output (CSS and HTML).",
     "Remove when @expressive-code/core asks for postcss-nested 7 or later."
   ],
-  "name": "capture-fixtures-docs-site",
+  "name": "web-fixtures-docs-site",
   "type": "module",
   "private": true,
   "scripts": {

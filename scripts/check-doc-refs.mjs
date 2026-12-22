@@ -5,7 +5,7 @@
  * in docs-site/src/lib/extract.ts does throw on a missing `// #region`, but
  * whether that stops the build has depended on the page's extension and on the
  * versions installed: on .mdx the throw surfaces through vite and the build
- * fails; on .md — which is every page in capture-fixtures — Starlight's docs
+ * fails; on .md — which is every page in web-fixtures — Starlight's docs
  * loader logs `[ERROR] [starlight-docs-loader] Error rendering …`, and on
  * Starlight 0.41.4 / Astro 7.1.4 it then finished with exit 0, so `astro
  * build` alone went green over a doc pointing at code that no longer exists.
@@ -24,7 +24,7 @@
  * scenarios-v2` and serve the wrong snippet.
  *
  * BrowserHive's version of this script also validates `/terminology/#g-<Term>`
- * links against `@glossary` tags. capture-fixtures has no glossary page, so that check
+ * links against `@glossary` tags. web-fixtures has no glossary page, so that check
  * would have nothing to validate — and a check with zero subjects is worse than
  * no check, because it is permanently green and reads as coverage.
  *

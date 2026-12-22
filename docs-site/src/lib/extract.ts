@@ -1,16 +1,16 @@
 /**
  * The one place documentation pulls facts out of the source.
  *
- * capture-fixtures only needs a single extractor — `// #region` snippets, so a page can
+ * web-fixtures only needs a single extractor — `// #region` snippets, so a page can
  * show real code rather than a copy that quietly drifts. BrowserHive's version
- * of this file also builds a glossary and type tables via ts-morph; capture-fixtures has
+ * of this file also builds a glossary and type tables via ts-morph; web-fixtures has
  * neither a glossary nor an interface worth tabulating, so this reads the file
  * directly and drops the dependency.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-// The capture-fixtures root. `docs-site` sits directly under it, and every script
+// The web-fixtures root. `docs-site` sits directly under it, and every script
 // (astro dev/build, node) runs with `docs-site` as its cwd — so the parent is
 // the repo. `import.meta.url` is not usable here: the astro build bundles this
 // file and the URL becomes a path inside `dist`.
@@ -31,7 +31,7 @@ const ROOT = resolve(process.cwd(), "..");
  *          "Complete!"; on Starlight 0.41.11 / Astro 7.4.4 it exits 1
  *          (measured 2026-11-13).
  *
- * Every page in capture-fixtures is .md, so here the build is not a guard to rely
+ * Every page in web-fixtures is .md, so here the build is not a guard to rely
  * on: it has let a missing region through on one pair of versions and stopped
  * on another. The one that holds the line is scripts/check-doc-refs.mjs, which
  * exits non-zero for both kinds. `pnpm run site:check` runs both; the workflows

@@ -13,7 +13,7 @@ name: site
 # vite and the build exits 1; on .md Starlight's docs loader logs `[ERROR]
 # [starlight-docs-loader] Error rendering …`, and with Starlight 0.41.4 /
 # Astro 7.1.4 the build then exited 0, while with 0.41.11 / 7.4.4 it exits 1
-# (measured 2026-11-13). Every page in capture-fixtures is .md. Measured, not
+# (measured 2026-11-13). Every page in web-fixtures is .md. Measured, not
 # assumed.
 #
 # check-doc-refs.mjs is the part that exits non-zero for both kinds, and it

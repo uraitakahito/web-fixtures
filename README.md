@@ -1,4 +1,4 @@
-# capture-fixtures
+# web-fixtures
 
 ブラウザと HTTP クライアントの統合テスト用に、応答の遅延、リダイレクト、リトライ、画像の遅延読み込みを再現できる Fastify サーバーです。
 テストごとにレスポンスや失敗の回数を指定し、実際に何回リクエストが届いたかを確認できます。
@@ -11,11 +11,11 @@ Reproduce slow responses, redirects, retries and lazy loading on demand, then ch
 Node.js 26 と package.json に指定した pnpm を使用します。Use Node.js 26 and the pnpm version pinned in package.json.
 
 ```sh
-git clone https://github.com/uraitakahito/capture-fixtures.git
-cd capture-fixtures
+git clone https://github.com/uraitakahito/web-fixtures.git
+cd web-fixtures
 pnpm install --frozen-lockfile
 pnpm run build
-CAPTURE_FIXTURES_HOST=127.0.0.1 pnpm start
+WEB_FIXTURES_HOST=127.0.0.1 pnpm start
 ```
 
 別の端末から確認します。In a second terminal, check the server.
@@ -44,10 +44,10 @@ JS
 
 ## ドキュメント / Documentation
 
-- [日本語](https://uraitakahito.github.io/capture-fixtures/ja/) · [English](https://uraitakahito.github.io/capture-fixtures/)
-- [シナリオ一覧](https://uraitakahito.github.io/capture-fixtures/ja/scenarios/) · [Scenario reference](https://uraitakahito.github.io/capture-fixtures/scenarios/)
+- [日本語](https://uraitakahito.github.io/web-fixtures/ja/) · [English](https://uraitakahito.github.io/web-fixtures/)
+- [シナリオ一覧](https://uraitakahito.github.io/web-fixtures/ja/scenarios/) · [Scenario reference](https://uraitakahito.github.io/web-fixtures/scenarios/)
 
-## 利用例 / Projects using capture-fixtures
+## 利用例 / Projects using web-fixtures
 
 - [BrowserHive](https://github.com/uraitakahito/browserhive) — ブラウザによるページ取得の E2E テスト / browser capture tests
 - [capture-ledger](https://github.com/uraitakahito/capture-ledger) — クロールの動作確認 / crawl integration tests

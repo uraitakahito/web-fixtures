@@ -1,5 +1,5 @@
 ---
-title: capture-fixtures
+title: web-fixtures
 description: A programmable Fastify server for testing browsers and HTTP clients
 ---
 
@@ -21,14 +21,14 @@ neither reliably:
 - **A real site needs the network.** CI without egress, or with a slow link,
   turns a correctness test into a flakiness generator.
 
-capture-fixtures removes all three. It serves pages **built to trigger one behaviour
+web-fixtures removes all three. It serves pages **built to trigger one behaviour
 each**, on demand, from inside the same network as the browser.
 
 ## One core, two shapes
 
 The same `buildFixture()` app runs either way:
 
-**As a library** — `import { buildFixture, scenarios } from "capture-fixtures"` and drive it
+**As a library** — `import { buildFixture, scenarios } from "web-fixtures"` and drive it
 with `app.inject(...)`. No socket, no port, no cleanup beyond `app.close()`.
 Right for anything that does not need a real browser.
 
@@ -39,7 +39,7 @@ real HTTP origin.
 
 ## What it is not
 
-capture-fixtures is **not a mock**. It does not intercept requests or stub responses; it is
+web-fixtures is **not a mock**. It does not intercept requests or stub responses; it is
 an ordinary HTTP server that really sends the bytes, really delays them, really
 returns the status code. That is deliberate — stubbing at the network layer
 would skip Chrome's own behaviour, which is exactly what these tests are about.
@@ -53,6 +53,6 @@ state with no authentication whatsoever.
 - **[Scenarios](/scenarios/)** — every route, and the failure each one reproduces.
 - **[Development](/development/)** — build, test, and how consumers pin it.
 
-## Projects using capture-fixtures
+## Projects using web-fixtures
 
 [BrowserHive](https://github.com/uraitakahito/browserhive) uses the server to test browser captures. [capture-ledger](https://github.com/uraitakahito/capture-ledger) uses it to test crawls.

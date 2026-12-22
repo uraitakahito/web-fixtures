@@ -1,5 +1,5 @@
 {
-  "name": "capture-fixtures",
+  "name": "web-fixtures",
   "version": "0.39.1",
   "description": "A programmable Fastify server for browser and HTTP integration tests.",
   "type": "module",

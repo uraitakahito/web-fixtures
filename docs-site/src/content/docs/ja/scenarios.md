@@ -1,6 +1,6 @@
 ---
 title: シナリオ
-description: capture-fixtures が提供する全ルートと、それぞれが何を返し、どの失敗を再現するために存在するのか
+description: web-fixtures が提供する全ルートと、それぞれが何を返し、どの失敗を再現するために存在するのか
 ---
 
 各ルートは**特定の 1 つのことを起こす**ために存在します。
@@ -8,7 +8,7 @@ description: capture-fixtures が提供する全ルートと、それぞれが�
 
 ## パスを直書きせず、型付きヘルパーを使う
 
-利用側で `/fails-then-succeeds?failTimes=2&key=x` を直書きすると、capture-fixtures 側の変更が
+利用側で `/fails-then-succeeds?failTimes=2&key=x` を直書きすると、web-fixtures 側の変更が
 **数か月後に、誰も見ていないリポジトリで、静かに**その利用側を壊します。
 `scenarios` エクスポートが、これらの URL が書かれている唯一の場所です。
 
@@ -18,7 +18,7 @@ description: capture-fixtures が提供する全ルートと、それぞれが�
 オリジンを前置して使います。
 
 ```ts
-import { scenarios } from "capture-fixtures";
+import { scenarios } from "web-fixtures";
 
 const url = `http://${meadowIp}:8080` + scenarios.failsThenSucceeds(2, "retry-budget");
 ```
@@ -577,7 +577,7 @@ URL はページを残したかどうかに関わらず archive の索引に入�
 `&embed=<other>` を付けると、印付きのページ `<other>` を iframe で埋める。
 残さないよう言われたページを、遷移せずに埋め込んだとき、消費者が何を残すかを問うためのもの。
 
-`&embedOrigin=<origin>` を付けると、その iframe を別の capture-fixtures から配る。
+`&embedOrigin=<origin>` を付けると、その iframe を別の web-fixtures から配る。
 2 台目を別の名前で建てれば、ブラウザにとっては別サイトになり、iframe は別の process で動く。
 ページだけを見ている消費者には、そこで起きることが見えない。
 受け付けるのは素の origin（`http://name:port`、path なし）だけで、`embed` と組でしか使えない。
@@ -679,7 +679,7 @@ form には、検索の欄 `#q`、もう 1 つの文字の欄 `#token`、何も�
 `mode` が `writes` のページは、その経路を全部通る。
 iframe は `/marked/console/writes/:name/frame?tag=`、dedicated worker のスクリプトは `/marked/console/writes/:name/worker.js?tag=`。
 
-`&embedOrigin=<origin>` を付けると、`/marked/page` と同じく、iframe を別の capture-fixtures から配る。
+`&embedOrigin=<origin>` を付けると、`/marked/page` と同じく、iframe を別の web-fixtures から配る。
 ブラウザにとっては別サイトになり、iframe は別の process で動く。
 受け付けるのは素の origin だけ。
 
@@ -1000,7 +1000,7 @@ beforeEach(async () => {
 テストがアサートするものではなく、起動時にコンテナを待つためのものだからです。
 
 ```sh
-until curl -sf "http://${CAPTURE_FIXTURES_IP}:8080/health" >/dev/null; do sleep 1; done
+until curl -sf "http://${WEB_FIXTURES_IP}:8080/health" >/dev/null; do sleep 1; done
 ```
 
 ### `GET /__version`
@@ -1013,7 +1013,7 @@ until curl -sf "http://${CAPTURE_FIXTURES_IP}:8080/health" >/dev/null; do sleep 
 
 `/health` とは意図的に分けています。あちらは「生きているか」を問うもので、
 起動待ちのループから短い間隔で叩かれます。こちらが答えるのは「これはどの
-capture-fixtures か」― テストが理由の見えない落ち方をして、目の前のコンテナは
+web-fixtures か」― テストが理由の見えない落ち方をして、目の前のコンテナは
 そもそも焼き直されたのか、と疑い始めたときに訊く問いです。
 
 **効くのは `revision` です。** タグはリリース時にしか動かないので、開発中は
@@ -1022,9 +1022,9 @@ capture-fixtures か」― テストが理由の見えない落ち方をして�
 そこで捕まります。
 
 ```sh
-running=$(curl -s "http://${CAPTURE_FIXTURES_IP}:8080/__version" | jq -r .revision)
-pinned=$(git -C capture-fixtures rev-parse --short HEAD)
-[ "$running" = "$pinned" ] || echo "capture-fixtures が古い: $running vs $pinned"
+running=$(curl -s "http://${WEB_FIXTURES_IP}:8080/__version" | jq -r .revision)
+pinned=$(git -C web-fixtures rev-parse --short HEAD)
+[ "$running" = "$pinned" ] || echo "web-fixtures が古い: $running vs $pinned"
 ```
 
 `GIT_TAG` / `GIT_REV` を渡さずに焼いたイメージは `version` が `unknown`、

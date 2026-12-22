@@ -1,6 +1,6 @@
 ---
 title: Scenarios
-description: Every route capture-fixtures serves, what it returns, and the failure mode each one exists to reproduce
+description: Every route web-fixtures serves, what it returns, and the failure mode each one exists to reproduce
 ---
 
 Each route exists to make **one specific thing** happen on demand. This page is
@@ -8,7 +8,7 @@ the reason each one is there — the part a table of paths cannot carry.
 
 ## Use the typed helper, not the paths
 
-Hard-coding `/fails-then-succeeds?failTimes=2&key=x` in a consumer means a rename in capture-fixtures breaks
+Hard-coding `/fails-then-succeeds?failTimes=2&key=x` in a consumer means a rename in web-fixtures breaks
 that consumer silently, months later, in a repo nobody is looking at. The
 `scenarios` export is the one place these URLs are written down:
 
@@ -18,7 +18,7 @@ that consumer silently, months later, in a repo nobody is looking at. The
 Prefix with the fixture origin:
 
 ```ts
-import { scenarios } from "capture-fixtures";
+import { scenarios } from "web-fixtures";
 
 const url = `http://${meadowIp}:8080` + scenarios.failsThenSucceeds(2, "retry-budget");
 ```
@@ -614,7 +614,7 @@ kept" apart from "never loaded".
 consumer keeps of a page it was told not to keep but never navigated to.
 
 `&embedOrigin=<origin>` serves that iframe from another instance of
-capture-fixtures. Run a second one under another name and a browser treats it as
+web-fixtures. Run a second one under another name and a browser treats it as
 another site, with a process of its own — what a consumer watching only the page
 never sees. Only a bare origin is accepted (`http://name:port`, no path), and only
 together with `embed`; anything else is a 400. The embedded page's image and fetch
@@ -736,7 +736,7 @@ With `mode` `writes`, the page goes every one of those ways. Its iframe is
 `/marked/console/writes/:name/worker.js?tag=`.
 
 `&embedOrigin=<origin>` serves the iframe from another instance of
-capture-fixtures, as on `/marked/page`: another site, which a browser runs in a
+web-fixtures, as on `/marked/page`: another site, which a browser runs in a
 process of its own. Only a bare origin is accepted.
 
 The page joins each token as it runs, from the way, `name` and `tag` written
@@ -1130,7 +1130,7 @@ Returns `{ "ok": true }`. Not part of `scenarios` — it is for waiting on the
 container during startup, not for a test to assert on.
 
 ```sh
-until curl -sf "http://${CAPTURE_FIXTURES_IP}:8080/health" >/dev/null; do sleep 1; done
+until curl -sf "http://${WEB_FIXTURES_IP}:8080/health" >/dev/null; do sleep 1; done
 ```
 
 ### `GET /__version`
@@ -1142,7 +1142,7 @@ Which build is answering.
 ```
 
 Separate from `/health` on purpose. That route answers *are you up*, asked in a
-tight loop by readiness waits; this one answers *which capture-fixtures is this*, asked
+tight loop by readiness waits; this one answers *which web-fixtures is this*, asked
 when a test fails for no visible reason and you start wondering whether the
 container in front of you was ever rebuilt.
 
@@ -1152,9 +1152,9 @@ changes with every commit, and comparing it against the submodule your consumer
 pins is what catches a container you forgot to rebuild:
 
 ```sh
-running=$(curl -s "http://${CAPTURE_FIXTURES_IP}:8080/__version" | jq -r .revision)
-pinned=$(git -C capture-fixtures rev-parse --short HEAD)
-[ "$running" = "$pinned" ] || echo "capture-fixtures is stale: $running vs $pinned"
+running=$(curl -s "http://${WEB_FIXTURES_IP}:8080/__version" | jq -r .revision)
+pinned=$(git -C web-fixtures rev-parse --short HEAD)
+[ "$running" = "$pinned" ] || echo "web-fixtures is stale: $running vs $pinned"
 ```
 
 `version` reads `unknown` and `revision` reads `dev` when the image was built
