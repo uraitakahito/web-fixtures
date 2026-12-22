@@ -371,7 +371,7 @@ export const scenarios = {
    *
    * `embed` adds an iframe holding marked page `embed`. `embedOrigin` serves
    * that iframe from another instance of this fixture — a bare origin such as
-   * `http://capture-fixtures-b.example:8080`. Under another name it is another
+   * `http://web-fixtures-b.example:8080`. Under another name it is another
    * site, and a browser gives the iframe a process of its own.
    */
   markedPage: (name: string, tag: string, embed?: string, opts: { embedOrigin?: string } = {}): string =>

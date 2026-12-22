@@ -731,10 +731,10 @@ describe("introspection", () => {
   it("/__requests keeps the Host, the name a request came in under", async () => {
     // Two instances of this fixture are two sites to a browser only because
     // their names differ. The Host is what shows which one served an iframe.
-    await app.inject({ url: "/plain-html", headers: { host: "capture-fixtures-b.test:8080" } });
+    await app.inject({ url: "/plain-html", headers: { host: "web-fixtures-b.test:8080" } });
 
     const log = (await fetchOk(app, "/__requests")).json<RequestLog>();
-    expect(log.requests[0]?.host).toBe("capture-fixtures-b.test:8080");
+    expect(log.requests[0]?.host).toBe("web-fixtures-b.test:8080");
   });
 
   it("/__requests は要求ごとの User-Agent を残す —— 読む者と撮る者の名乗りを、受ける側で比べるため", async () => {
@@ -1215,7 +1215,7 @@ describe("pages a consumer must not keep", () => {
   });
 
   it("embedOrigin serves the iframe from another origin, and moves nothing else", async () => {
-    const origin = "http://capture-fixtures-b.test:8080";
+    const origin = "http://web-fixtures-b.test:8080";
     const here = await fetchOk(app, scenarios.markedPage("public", "t1", "secret"));
     const there = await fetchOk(app, scenarios.markedPage("public", "t1", "secret", { embedOrigin: origin }));
     expect(there.body).toContain(`<iframe src="${origin}/marked/page/secret?tag=t1"`);
@@ -1566,7 +1566,7 @@ describe("pages a consumer must not keep", () => {
   describe("/marked/console/:mode/:name — 頁が自分の console に書くものと、書かない双子", () => {
     const NAME = "public";
     const TAG = "t1";
-    const OTHER_SITE = "http://capture-fixtures-b.test:8080";
+    const OTHER_SITE = "http://web-fixtures-b.test:8080";
 
     /** What a script did to the stand-ins for the parts of a browser it touches. */
     interface Ran {

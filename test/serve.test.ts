@@ -82,7 +82,13 @@ describe("serve.js の止め方", () => {
       const child = spawn(process.execPath, ["dist/serve.js"], {
         cwd: root,
         stdio: "ignore",
-        env: { ...process.env, CAPTURE_FIXTURES_HOST: "127.0.0.1", CAPTURE_FIXTURES_PORT: String(port) },
+        env: {
+          ...process.env,
+          CAPTURE_FIXTURES_HOST: "127.0.0.1",
+          CAPTURE_FIXTURES_PORT: signal === "SIGINT" ? String(port) : "0",
+          WEB_FIXTURES_HOST: signal === "SIGINT" ? undefined : "127.0.0.1",
+          WEB_FIXTURES_PORT: signal === "SIGINT" ? undefined : String(port),
+        },
       });
       try {
         await until(() => answers(port), 5_000);

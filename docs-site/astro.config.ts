@@ -4,14 +4,14 @@ import { satteri } from "@astrojs/markdown-satteri";
 import mdastCodeRegion from "./src/plugins/mdast-code-region";
 import hastRebaseLinks from "./src/plugins/hast-rebase-links";
 
-const BASE = "/capture-fixtures";
+const BASE = "/web-fixtures";
 
 export default defineConfig({
   site: "https://uraitakahito.github.io",
   base: BASE,
   integrations: [
     starlight({
-      title: "capture-fixtures Docs",
+      title: "web-fixtures Docs",
       // Keep code tokens inside reference tables on one line; the scenario
       // table's paths and query strings are long enough to wrap badly.
       customCss: ["./src/styles/tables.css"],
@@ -24,7 +24,7 @@ export default defineConfig({
         ja: { label: "日本語", lang: "ja" },
       },
       social: [
-        { icon: "github", label: "GitHub", href: "https://github.com/uraitakahito/capture-fixtures" },
+        { icon: "github", label: "GitHub", href: "https://github.com/uraitakahito/web-fixtures" },
       ],
       // Every entry carries a `ja` translation. Starlight localises pages but
       // not navigation, so without these the Japanese docs are translated

@@ -9,7 +9,7 @@
  * (browserhive's checkCaptureAddress lets an unresolvable name through). A test that needs an
  * answer injects it with vi.mock("node:dns/promises").
  *
- * The same file lives in 6 repos (browserhive, capture-ledger, capture-scheduler, capture-fixtures,
+ * The same file lives in 6 repos (browserhive, capture-ledger, capture-scheduler, web-fixtures,
  * capture-workbench, wacz-validator); this repo keeps its comments in English. Change all six together.
  */
 import dns from "node:dns";

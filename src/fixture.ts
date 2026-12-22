@@ -931,7 +931,7 @@ const changingDay = (n: number): string => {
 };
 
 const changingPage = (title: string, body: string): string =>
-  `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title></head><body><h1>${title}</h1>${body}<footer><p>このページは capture-fixtures の試験用です。</p></footer></body></html>`;
+  `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title></head><body><h1>${title}</h1>${body}<footer><p>このページは web-fixtures の試験用です。</p></footer></body></html>`;
 
 /** Rotates one headline per read: the n-th read drops the oldest and adds a new one. */
 export const changingNewsHtml = (n: number): string => {
