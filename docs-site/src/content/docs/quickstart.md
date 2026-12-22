@@ -6,6 +6,17 @@ description: Run capture-fixtures as an in-process library or as a container, an
 Two ways to run the same server. Which one you want depends on whether a **real
 browser** has to reach it.
 
+## Setup
+
+Use Node.js 26 and the pnpm version in package.json.
+
+```sh
+git clone https://github.com/uraitakahito/capture-fixtures.git
+cd capture-fixtures
+pnpm install --frozen-lockfile
+pnpm run build
+```
+
 ## As a library
 
 For tests that exercise HTTP behaviour without a browser. `app.inject()` drives

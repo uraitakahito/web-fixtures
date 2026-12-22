@@ -1,15 +1,13 @@
 ---
 title: capture-fixtures
-description: BrowserHive と capture-ledger の統合テストで Chrome が訪れる「合成インターネット」— 失敗を決定論的に再現する Fastify のフィクスチャオリジン
+description: ブラウザと HTTP クライアントの統合テストで、遅延、リトライ、リダイレクトを再現する Fastify サーバー
 ---
 
-capture-fixtures は、BrowserHive と
-[capture-ledger](https://uraitakahito.github.io/capture-ledger/ja/) の統合テストで
-**インターネットの役を演じる**小さな Fastify サーバです。
+テストしたい応答をシナリオから選び、失敗の回数や遅延を指定します。HTTP クライアントのテストはプロセス内で、ブラウザのテストは実際の HTTP 接続で実行できます。
 
 ## なぜフィクスチャオリジンが要るのか
 
-ブラウザベースのキャプチャ基盤の統合テストは、
+ブラウザや HTTP クライアントの統合テストは、
 「ページが応答に 40 秒かかったらどうなるか」「リトライ予算は本当にリトライしているか」
 といった問いに答える必要があります。実在のサイトを相手にすると、
 そのどちらも確実には答えられません。
@@ -52,3 +50,7 @@ capture-fixtures は**モックではありません**。リクエストを横�
 - **[クイックスタート](/quickstart/)** ― ライブラリとして、あるいはコンテナとして動かす
 - **[シナリオ](/scenarios/)** ― 全ルートと、それぞれが再現する失敗
 - **[開発](/development/)** ― ビルド・テストと、利用側からの参照のされ方
+
+## 利用例
+
+[BrowserHive](https://github.com/uraitakahito/browserhive) はブラウザのテストに、[capture-ledger](https://github.com/uraitakahito/capture-ledger) はクロールのテストに利用しています。
