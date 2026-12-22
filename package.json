@@ -1,7 +1,7 @@
 {
   "name": "capture-fixtures",
   "version": "0.39.1",
-  "description": "Shared Fastify fixture-origin — the synthetic internet that Chrome visits in BrowserHive and capture-ledger integration tests.",
+  "description": "A programmable Fastify server for browser and HTTP integration tests.",
   "type": "module",
   "exports": {
     ".": {
@@ -38,8 +38,8 @@
     "fastify",
     "fixture",
     "test",
-    "browserhive",
-    "capture-ledger"
+    "browser-testing",
+    "integration-testing"
   ],
   "author": "Takahito Urai",
   "license": "The Unlicense",

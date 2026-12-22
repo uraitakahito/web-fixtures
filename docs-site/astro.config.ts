@@ -34,9 +34,6 @@ export default defineConfig({
         { label: "Quickstart", translations: { ja: "クイックスタート" }, slug: "quickstart" },
         { label: "Scenarios", translations: { ja: "シナリオ" }, slug: "scenarios" },
         { label: "Development", translations: { ja: "開発" }, slug: "development" },
-        // The consumer. BrowserHive is the only repository that uses capture-fixtures,
-        // and its "Running the tests" page is the worked example the Quickstart
-        // points at — so the exit belongs in the nav rather than buried in prose.
       ],
     }),
   ],

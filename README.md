@@ -1,25 +1,57 @@
 # capture-fixtures
 
-[BrowserHive](https://github.com/uraitakahito/browserhive) と
-[capture-ledger](https://github.com/uraitakahito/capture-ledger) の統合テストで
-Chrome が訪れる「合成インターネット」― 両者が共有する Fastify の**フィクスチャオリジン**です。
-コンテンツ、HTTP ステータス、遅延、キーごとのリトライ状態、リクエスト数を制御できるので、
-タイムアウト、リダイレクトの連鎖、遅延読み込みの画像、不安定なオリジンを、
-実在のサイトがたまたまそう振る舞ってくれるのを期待する代わりに、テストが必要なときに再現できます。
+ブラウザと HTTP クライアントの統合テスト用に、応答の遅延、リダイレクト、リトライ、画像の遅延読み込みを再現できる Fastify サーバーです。
+テストごとにレスポンスや失敗の回数を指定し、実際に何回リクエストが届いたかを確認できます。
 
-## ドキュメント
+A programmable Fastify server for browser and HTTP integration tests.
+Reproduce slow responses, redirects, retries and lazy loading on demand, then check how often the client requested each resource.
 
-クイックスタート（ライブラリとコンテナ）、全シナリオとそれぞれが再現する失敗、開発 ―
-すべてドキュメントサイトにあります。
+## ローカルで試す / Run locally
 
-- **English** ― <https://uraitakahito.github.io/capture-fixtures/>
-- **日本語** ― <https://uraitakahito.github.io/capture-fixtures/ja/>
+Node.js 26 と package.json に指定した pnpm を使用します。Use Node.js 26 and the pnpm version pinned in package.json.
 
-## 関連プロジェクト
+```sh
+git clone https://github.com/uraitakahito/capture-fixtures.git
+cd capture-fixtures
+pnpm install --frozen-lockfile
+pnpm run build
+CAPTURE_FIXTURES_HOST=127.0.0.1 pnpm start
+```
 
-- [BrowserHive](https://github.com/uraitakahito/browserhive) ― Web キャプチャサーバ。capture-fixtures は、その E2E スイートがキャプチャする相手です（git submodule）。
-- [capture-ledger](https://github.com/uraitakahito/capture-ledger) ― Postgres から URL を読み、BrowserHive を駆動します。capture-fixtures は、その開発スタックがキャプチャするサイトです（git submodule、profile `capture-fixtures`）。
+別の端末から確認します。In a second terminal, check the server.
 
-## ライセンス
+```sh
+curl -fsS http://127.0.0.1:8080/health
+```
 
-[Unlicense](./LICENSE)。
+## HTTP テスト / In-process test
+
+ビルド後、リポジトリのルートで実行できます。Run from the repository root after building.
+
+```sh
+node --input-type=module <<'JS'
+import assert from "node:assert/strict";
+import { buildFixture, scenarios } from "./dist/index.js";
+const app = buildFixture();
+try {
+  const response = await app.inject(scenarios.httpStatus(503));
+  assert.equal(response.statusCode, 503);
+} finally {
+  await app.close();
+}
+JS
+```
+
+## ドキュメント / Documentation
+
+- [日本語](https://uraitakahito.github.io/capture-fixtures/ja/) · [English](https://uraitakahito.github.io/capture-fixtures/)
+- [シナリオ一覧](https://uraitakahito.github.io/capture-fixtures/ja/scenarios/) · [Scenario reference](https://uraitakahito.github.io/capture-fixtures/scenarios/)
+
+## 利用例 / Projects using capture-fixtures
+
+- [BrowserHive](https://github.com/uraitakahito/browserhive) — ブラウザによるページ取得の E2E テスト / browser capture tests
+- [capture-ledger](https://github.com/uraitakahito/capture-ledger) — クロールの動作確認 / crawl integration tests
+
+## License
+
+[Unlicense](./LICENSE)

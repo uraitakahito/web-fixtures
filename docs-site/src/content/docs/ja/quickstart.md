@@ -6,6 +6,17 @@ description: capture-fixtures をライブラリとして、またはコンテ�
 同じサーバを動かす方法が 2 つあります。
 どちらが必要かは、**実ブラウザが到達する必要があるか**で決まります。
 
+## 準備
+
+Node.js 26 と package.json で指定した pnpm を使います。
+
+```sh
+git clone https://github.com/uraitakahito/capture-fixtures.git
+cd capture-fixtures
+pnpm install --frozen-lockfile
+pnpm run build
+```
+
 ## ライブラリとして
 
 ブラウザを介さずに HTTP の挙動を試すテスト向け。

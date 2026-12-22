@@ -1,15 +1,13 @@
 ---
 title: capture-fixtures
-description: The synthetic internet that Chrome visits in BrowserHive and capture-ledger integration tests — a Fastify fixture-origin with deterministic failure modes
+description: A programmable Fastify server for testing browsers and HTTP clients
 ---
 
-capture-fixtures is a small Fastify server that plays the part of **the internet** in
-BrowserHive and
-[capture-ledger](https://uraitakahito.github.io/capture-ledger/) integration tests.
+Choose a scenario and set the delay or number of failures. Run HTTP tests in process or point a browser at a running server.
 
 ## Why a fixture-origin exists
 
-An integration test for a browser-based capture pipeline has to answer questions
+An integration test for a browser or HTTP client has to answer questions
 like *"what happens when a page takes 40 seconds to respond?"* or *"does the
 retry budget actually retry?"*. Pointing those tests at a real website answers
 neither reliably:
@@ -54,3 +52,7 @@ state with no authentication whatsoever.
 - **[Quickstart](/quickstart/)** — run it as a library or as a container.
 - **[Scenarios](/scenarios/)** — every route, and the failure each one reproduces.
 - **[Development](/development/)** — build, test, and how consumers pin it.
+
+## Projects using capture-fixtures
+
+[BrowserHive](https://github.com/uraitakahito/browserhive) uses the server to test browser captures. [capture-ledger](https://github.com/uraitakahito/capture-ledger) uses it to test crawls.
