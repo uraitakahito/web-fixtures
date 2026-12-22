@@ -38,6 +38,9 @@ jobs:
       - name: Test hostnames
         run: pnpm run check:test-hosts
 
+      - name: Lock age tests
+        run: node --test scripts/npm-lock-age.test.mjs
+
       - name: Tests
         run: pnpm test
 
