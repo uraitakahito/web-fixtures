@@ -51,7 +51,9 @@ jobs:
           cache: npm
           cache-dependency-path: docs-site/package-lock.json
 
-      - name: Install docs-site dependencies
+      - name: Verify minimum dependency age before installation
+        run: node scripts/npm-lock-age.mjs docs-site/package-lock.json
+      - name: Install documentation dependencies
         run: npm ci --prefix docs-site
 
       # site:check rather than site:build: on .md pages — which is all of them
