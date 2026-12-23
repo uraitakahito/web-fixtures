@@ -45,7 +45,7 @@ BrowserHive の `hideScrollbars`（`page.addStyleTag`）が capture scripts よ�
 ### `POST /csp/report` ― ブラウザが相手のサイトに伝えたこと
 
 違反のたびに、ページが報告を送る先です。204 を返し、本文は捨てます。確かめるのは
-`/__request-counts` の報告の数です。報告がここへ来るのは頁の中で走らせた物（capture scripts か、BrowserHive が入れるコード）がポリシーを破ったときだけなので、
+`/__request-counts` の報告の数です。報告がここへ来るのはページの中で走らせた物（capture scripts か、BrowserHive が入れるコード）がポリシーを破ったときだけなので、
 同じページの対照で違反がここへ届くと示してあれば、0 は誰も破らなかったことを意味します。
 
 POST だけなので `scenarios` には入れません（`scenarios` の項目は全部 GET できます）。パスと型は
@@ -229,24 +229,24 @@ DOM の静止を合図にする利用側は fetch が終わる前に先へ進み
 `setInterval` ではなく `setTimeout` の連鎖で、タブが次に何をしようとタイマーを
 残さず、ページが自分の締切を守ります。
 
-### `/fetch-storm?bytes=&everyMs=&burst=&forMs=` ― 記録を止めるときにも、本文を読み戻している頁
+### `/fetch-storm?bytes=&everyMs=&burst=&forMs=` ― 記録を止めるときにも、本文を読み戻しているページ
 
-頁は `everyMs`（既定 40、下限 10）ごとに、`/compressible-body` への fetch を `burst` 本（既定 3、上限 10）始めます。
+ページは `everyMs`（既定 40、下限 10）ごとに、`/compressible-body` への fetch を `burst` 本（既定 3、上限 10）始めます。
 本文の大きさは `bytes`（既定 5 MB）で、`forMs`（既定 30000、上限）が過ぎるまで続けます。
 
-応答を読み終えた後で、本文を browser から読み戻す利用側のための頁です（CDP の `Network.getResponseBody` の形）。
-数 MB を読み戻すには数十ミリ秒掛かるので、この頁では、どの瞬間にも読み戻しが何本か進行中です。
+応答を読み終えた後で、本文を browser から読み戻す利用側のためのページです（CDP の `Network.getResponseBody` の形）。
+数 MB を読み戻すには数十ミリ秒掛かるので、このページでは、どの瞬間にも読み戻しが何本か進行中です。
 利用側が記録を止める瞬間も、そうです。
 利用側がそれを待たず、どれを諦めたかも言わないと、archive が自分自身と食い違います。
 request の無い response、本文が空の 200、裏づける記録の無い数が残ります。
 
 要求は 1 本ずつ自分の `i`（1、2、3、…）を持つので、1 要求が 1 URL です。
 archive を、要求ごとに確かめられます。
-頁が実際に何本送ったかは、`/__request-counts` が答えます。
-これが対照です。頁が取りに行くのをやめていたなら、食い違いの無い archive は何も言っていません。
+ページが実際に何本送ったかは、`/__request-counts` が答えます。
+これが対照です。ページが取りに行くのをやめていたなら、食い違いの無い archive は何も言っていません。
 
 本文は、大きいだけでなく gzip で配ります。理由は、下の `/compressible-body` に書きました。
-`/ticker` と同じく、頁は `setTimeout` の連鎖で、`forMs` に自分から止まります。
+`/ticker` と同じく、ページは `setTimeout` の連鎖で、`forMs` に自分から止まります。
 
 ### `/http-status/:code` ― 非 2xx の分岐
 
@@ -289,8 +289,8 @@ archive を、要求ごとに確かめられます。
 このルートは、2 つの大きさを分けます。
 線の上の大きさは利用側の最初の検査を通るので、利用側は本文を取りに行き、そこで初めて上限を超えていると知ります。
 上限を `bytes` より低くすると、どの要求も読み戻しを 1 回ぶん費やし、何も保存しません。
-頁は、利用側に好きなだけ読み戻しを続けさせられます。
-`/fetch-storm` が、その頁です。
+ページは、利用側に好きなだけ読み戻しを続けさせられます。
+`/fetch-storm` が、そのページです。
 
 `i` は付けても付けなくても同じ答えです。
 `/fetch-storm` が、要求ごとに別の URL を持たせるために使います。
@@ -307,10 +307,10 @@ archive を、要求ごとに確かめられます。
 
 ### `/warc/rollover?resources=&bytes=` ― WARC の切り替え
 
-`resources` 枚の画像を持つ頁。各画像は seed の違う（1 … `resources`）`bytes` バイトの
+`resources` 枚の画像を持つページ。各画像は seed の違う（1 … `resources`）`bytes` バイトの
 `/warc/noise` です。既定は 8 × 250,000 バイト。
 
-WARC を大きさで分ける利用側には、上限を決まった回数だけ超える頁が要ります。既定の値と
+WARC を大きさで分ける利用側には、上限を決まった回数だけ超えるページが要ります。既定の値と
 1 MiB の上限なら、超えるのは 1 回です。4 枚で約 1 MB、5 枚目でファイルが上限を超え、
 残りの 3 枚（750 KB）は 2 本目に収まります。画像はどれも同じ大きさなので、届く順が
 変わっても本数は変わりません。バイト列は画像ではありませんが、ブラウザは構わず要求し、
@@ -486,13 +486,13 @@ trap は URL の前方一致で、`skipped.invalid` はドメインで落とす�
 歩き続け、そしてその上限を止まった理由として報告する。20 日目で終えるのは、上限を持たない
 クローラでも終わるようにするため。
 
-### `/links/frameset` ほか、フレームの頁 ― 1 つ下の文書にあるリンク
+### `/links/frameset` ほか、フレームのページ ― 1 つ下の文書にあるリンク
 
-hub の 4 本は `/links/frame/menu` にあり（どれも `target="right"`）、下の頁がその文書を
-フレームに読み込む。どの頁も一番上の文書には `<a` が 1 つも無い。だから一番上の文書だけを
+hub の 4 本は `/links/frame/menu` にあり（どれも `target="right"`）、下のページがその文書を
+フレームに読み込む。どのページも一番上の文書には `<a` が 1 つも無い。だから一番上の文書だけを
 読む利用側はリンクを見つけず、辿るよう頼まれても、何も言わずに 1 ページで止まる。
 
-| 頁 | 一番上の文書 | 4 本がある所 |
+| ページ | 一番上の文書 | 4 本がある所 |
 |---|---|---|
 | `/links/frameset` | `/links/frame/menu` と `/links/frame/empty` の `<frameset>` | menu のフレーム |
 | `/links/frameset-nested` | 唯一のフレームが `/links/frameset` の `<frameset>` | 2 つ下の文書 |
@@ -501,8 +501,8 @@ hub の 4 本は `/links/frame/menu` にあり（どれも `target="right"`）�
 | `/links/iframe-blank` | script が作った `src` の無い `<iframe>` | その `about:blank` の文書（href は絶対） |
 
 `/links/iframe-other` の `embedOrigin` は必須（無ければ 400）。黙って `/links/iframe` に
-化けないようにするため。この fixture の別のインスタンスを指す。頁の script は別 origin の
-文書を読めないので、頁を通してフレームを読む利用側はここで何も見つけない。これが残りの 4 つの
+化けないようにするため。この fixture の別のインスタンスを指す。ページの script は別 origin の
+文書を読めないので、ページを通してフレームを読む利用側はここで何も見つけない。これが残りの 4 つの
 対照になる。
 
 :::caution[一番上の文書に `<a` は 1 つも無い]
@@ -517,17 +517,17 @@ hub の 4 本は `/links/frame/menu` にあり（どれも `target="right"`）�
 404 ではなく**配信する**。無ければ、robots を無視するクローラも取得に失敗し、この scenario は
 誤った理由で緑になる。
 
-### `/exempt/hub` ほか、`/exempt/` の下の頁 ― 禁じられていて、例外を作る相手
+### `/exempt/hub` ほか、`/exempt/` の下のページ ― 禁じられていて、例外を作る相手
 
-robots が禁じるページを、ホストとパスの型で指して「それでも撮る」と言えるクローラのための頁。
+robots が禁じるページを、ホストとパスの型で指して「それでも撮る」と言えるクローラのためのページ。
 `/robots.txt` は `/exempt/` の接頭辞をまるごと `Disallow` していて、hub もその中にある。
-それでもどの頁も**配信する**。理由は `/links/hidden` と同じ。
+それでもどのページも**配信する**。理由は `/links/hidden` と同じ。
 
-| 頁 | 中身 |
+| ページ | 中身 |
 |---|---|
 | `/exempt/hub` | 起点。`/exempt/status/1`・`/exempt/status/2`・`/exempt/likes` へのリンクだけを持つ |
 | `/exempt/status/:id` | リンクを持たないページ。`id`（1〜200）は URL だけを変える。それ以外の `id` は 400 |
-| `/exempt/likes` | リンクを持たないページ。status の頁の型には当たらない |
+| `/exempt/likes` | リンクを持たないページ。status のページの型には当たらない |
 
 hub の 3 本のうち 2 本は同じパスの型に当たり、残りの 1 本は当たらない。これがこの組を
 見分けられるものにしている。hub と `/exempt/status/` に例外を置いたクローラは、status の 2 枚を
@@ -890,7 +890,7 @@ note はサーバのプロセスの中に session ごとに置かれ、`POST /__
 
 ## 窓で絵の版を選ぶページ
 
-撮った時の窓に頁を戻して再生する replay viewer のためのページです（capture-player。CAPTURE-422）。
+撮った時の窓にページを戻して再生する replay viewer のためのページです（capture-player。CAPTURE-422）。
 撮った物に入るのは、撮ったブラウザがその窓で求めた絵の版だけです。BrowserHive の窓は 1280 × 800・DPR（device pixel ratio。CSS の 1px を何画素で描くか）1 です。
 別の窓で開いた再生は別の版を求め、その版は記録にありません。
 ここの絵はどれも自分の名前を描いた SVG（`/viewport/img/<名前>.svg`）なので、読み込みがどの版を求めたかは `/__request-counts` でわかります（`src/viewport.ts`）。
@@ -938,10 +938,10 @@ BrowserHive の窓では、`width-l-1x`・`height-tall-1x`・`js-1x`・`jsheight
 | `/portrait/mona.jpg` | 写真。500 × 745 の JPEG |
 | `/portrait` | `/portrait/` への 301 |
 
-真似た頁と同じく、参照はどれも相対（`menu.htm`・`top.htm`・`mona.jpg`）なので、頁は `/portrait/` の下でしか働きません。
+真似たページと同じく、参照はどれも相対（`menu.htm`・`top.htm`・`mona.jpg`）なので、ページは `/portrait/` の下でしか働きません。
 `/portrait` から解くと `menu.htm` は `/menu.htm` になります。転送はそのためです。
 ほかのホストは参照しません。
-字は、真似た頁と同じく日本語です（`src/portrait.ts`）。
+字は、真似たページと同じく日本語です（`src/portrait.ts`）。
 
 写真は [Wikimedia Commons](https://commons.wikimedia.org/) の "Mona Lisa, by Leonardo da Vinci, from C2RMF retouched" を幅 500 px に縮めた物です。
 絵も写真も public domain です（PD-Art）。
