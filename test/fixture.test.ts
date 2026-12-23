@@ -453,7 +453,7 @@ describe("乱数で絵を選ぶページ（CAPTURE-378）", () => {
     expectPicked(run([uuid!], { crypto }), 419_896);
   });
 
-  it("uuid.js は randomUUID の無い頁（secure context でない）で、題にそう書いて何も選ばない", async () => {
+  it("uuid.js は randomUUID の無いページ（secure context でない）で、題にそう書いて何も選ばない", async () => {
     const [uuid] = await scriptsOf(scenarios.randomUuid);
     expect(run([uuid!], { crypto: {} })).toEqual({ made: [], title: "no randomUUID" });
   });
@@ -486,7 +486,7 @@ describe("乱数で絵を選ぶページ（CAPTURE-378）", () => {
     expectPicked({ made, title: document.title }, 750_000);
   });
 
-  it("two-scripts は noise.js が 40 回引いてから pick.js が選ぶ —— 選ぶのは頁の 41 回目", async () => {
+  it("two-scripts は noise.js が 40 回引いてから pick.js が選ぶ —— 選ぶのはページの 41 回目", async () => {
     const scripts = await scriptsOf(scenarios.randomTwoScripts);
     const { math, draws } = sequence();
     expectPicked(run(scripts, { Math: math }), (41 / 64) * 1_000_000);
@@ -615,7 +615,7 @@ describe("乱数で絵を選ぶページ（CAPTURE-378）", () => {
     await fetchOk(app, "/random/frame-other?embedOrigin=javascript%3Aalert(1)", 400);
   });
 
-  it("/random/ は frame-other を除く 13 頁にだけリンクする", async () => {
+  it("/random/ は frame-other を除く 13 ページにだけリンクする", async () => {
     const res = await fetchOk(app, scenarios.randomIndex);
     const links = [...res.body.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]);
     expect(links).toEqual([
@@ -738,7 +738,7 @@ describe("introspection", () => {
   });
 
   it("/__requests は要求ごとの User-Agent を残す —— 読む者と撮る者の名乗りを、受ける側で比べるため", async () => {
-    // robots.txt を読む要求と頁を取る要求は、別のプログラムから来ることがある。送る側の設定を読んでも、
+    // robots.txt を読む要求とページを取る要求は、別のプログラムから来ることがある。送る側の設定を読んでも、
     // 実際に何を名乗ったかは分からない。違う値を 2 つ送るのは、1 つの値を全部に写す実装を落とすため。
     await app.inject({ url: "/robots.txt", headers: { "user-agent": "reader/1.0" } });
     await app.inject({ url: "/plain-html", headers: { "user-agent": "capturer/1.0" } });
@@ -1408,7 +1408,7 @@ describe("pages a consumer must not keep", () => {
     expect(log.requests.map((r) => r.url)).toContain("/marked/socket?from=Public&tag=t1");
   });
 
-  describe("/marked/search/:name — 検索で頁だけが替わり、文書は替わらない", () => {
+  describe("/marked/search/:name — 検索でページだけが替わり、文書は替わらない", () => {
     const NAME = "public";
     const TAG = "t1";
 
@@ -1481,7 +1481,7 @@ describe("pages a consumer must not keep", () => {
       }
     });
 
-    it("頁は BEFORE を 1 か所だけに見せ、AFTER を持たず、空の欄とボタンを持つ", async () => {
+    it("ページは BEFORE を 1 か所だけに見せ、AFTER を持たず、空の欄とボタンを持つ", async () => {
       const res = await fetchOk(app, scenarios.markedSearch(NAME, TAG));
       const t = markedSearchTokens(NAME, TAG);
       expect(res.headers["content-type"]).toContain("text/html");
@@ -1520,7 +1520,7 @@ describe("pages a consumer must not keep", () => {
       });
     });
 
-    it("/result を直に開くと、最初の頁と同じ HTML が返る", async () => {
+    it("/result を直に開くと、最初のページと同じ HTML が返る", async () => {
       const first = await fetchOk(app, scenarios.markedSearch(NAME, TAG));
       const result = await fetchOk(app, scenarios.markedSearchResult(NAME, TAG));
       expect(result.headers["content-type"]).toContain("text/html");
@@ -1540,7 +1540,7 @@ describe("pages a consumer must not keep", () => {
       ]);
     });
 
-    it("#token の値は読まれず、要求にも URL にも storage にも頁にも入らない。q の値は入る", async () => {
+    it("#token の値は読まれず、要求にも URL にも storage にもページにも入らない。q の値は入る", async () => {
       const page = await fetchOk(app, scenarios.markedSearch(NAME, TAG));
       // Neither field has a name, so not even a submitted form carries a value.
       expect(page.body).not.toMatch(/<input[^>]* name=/);
@@ -1563,7 +1563,7 @@ describe("pages a consumer must not keep", () => {
     });
   });
 
-  describe("/marked/console/:mode/:name — 頁が自分の console に書くものと、書かない双子", () => {
+  describe("/marked/console/:mode/:name — ページが自分の console に書くものと、書かない双子", () => {
     const NAME = "public";
     const TAG = "t1";
     const OTHER_SITE = "http://web-fixtures-b.test:8080";
@@ -2103,7 +2103,7 @@ describe("窓と DPR で絵の版を選ぶページ（CAPTURE-422）", () => {
     return pickSrcset(/<img id="pick"[^>]* srcset="([^"]+)"/.exec(html)![1]!, w.dpr);
   };
 
-  it.each(WINDOWS.map((w) => [label(w), w] as const))("%s: <picture> の 2 頁の source が表どおりに書かれている", async (_l, w) => {
+  it.each(WINDOWS.map((w) => [label(w), w] as const))("%s: <picture> の 2 ページの source が表どおりに書かれている", async (_l, w) => {
     for (const path of ["/viewport/picture-width", "/viewport/picture-height"]) {
       const html = (await fetchOk(app, path)).body;
       expect([pickPicture(html, w)], path).toEqual(viewportImages(w)[path]);
@@ -2128,7 +2128,7 @@ describe("窓と DPR で絵の版を選ぶページ（CAPTURE-422）", () => {
     return { made, title: document.title };
   };
 
-  it.each(WINDOWS.map((w) => [label(w), w] as const))("%s: JS の 2 頁は、読んだ値の名前の絵を 1 枚だけ求める", async (_l, w) => {
+  it.each(WINDOWS.map((w) => [label(w), w] as const))("%s: JS の 2 ページは、読んだ値の名前の絵を 1 枚だけ求める", async (_l, w) => {
     for (const [path, script] of [["/viewport/js-dpr", "/viewport/js-dpr.js"], ["/viewport/js-height", "/viewport/js-height.js"]] as const) {
       expect((await fetchOk(app, path)).body).toContain(`<script src="${script}"></script>`);
       const res = await fetchOk(app, script);
@@ -2140,7 +2140,7 @@ describe("窓と DPR で絵の版を選ぶページ（CAPTURE-422）", () => {
     }
   });
 
-  it("目次は 5 頁へのリンクを持ち、どの頁も no-store で答える", async () => {
+  it("目次は 5 ページへのリンクを持ち、どのページも no-store で答える", async () => {
     const index = (await fetchOk(app, scenarios.viewportIndex)).body;
     const links = [...index.matchAll(/<a href="([^"]+)">/g)].map((m) => m[1]);
     expect(links).toEqual([
@@ -2156,7 +2156,7 @@ describe("窓と DPR で絵の版を選ぶページ（CAPTURE-422）", () => {
     }
   });
 
-  it("絵は名前を描いた SVG で、頁が求めない名前は 404", async () => {
+  it("絵は名前を描いた SVG で、ページが求めない名前は 404", async () => {
     for (const name of VIEWPORT_IMAGE_NAMES) {
       const res = await fetchOk(app, scenarios.viewportImage(name));
       expect(res.headers["content-type"]).toContain("image/svg+xml");
@@ -2171,7 +2171,7 @@ describe("窓と DPR で絵の版を選ぶページ（CAPTURE-422）", () => {
   });
 });
 
-describe("frameset の肖像の頁（CAPTURE-147）", () => {
+describe("frameset の肖像のページ（CAPTURE-147）", () => {
   /** Where the browser stands after the redirect; the host is never looked up. */
   const BASE = "http://fixture.invalid";
   /** `src`, `href` and `target`-like attributes, in document order. */
