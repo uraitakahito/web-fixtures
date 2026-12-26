@@ -105,7 +105,9 @@ export const scenarios = {
   /**
    * Declares a `Content-Length` of `bytes`, sends the first `sendBytes`, and
    * then sends nothing more: the connection stays open for `holdMs` and is then
-   * cut, so the body never completes.
+   * cut, so the body never completes. Declare more than the consumer's cap on
+   * a body: a consumer that reads bodies up to its cap reads one of exactly that
+   * length.
    *
    * Unlike {@link scenarios.slowBody} the length is declared, so a consumer that
    * checks it can tell up front that the body is large; unlike

@@ -1241,6 +1241,11 @@ async function* slowBody(bytes: number, overMs: number): AsyncGenerator<Buffer> 
  * `holdMs` and is then cut, so the body never completes. A client that goes
  * away first ends the wait.
  *
+ * The hold is counted from when the `sendBytes` have left, not from when they
+ * were handed to the socket: a client that does not read (a page that stopped
+ * reading fills the browser's buffer, and then the browser stops reading the
+ * socket) would otherwise lose the end of them to a short hold.
+ *
  * Written on the raw socket because a reply that ends short of its declared
  * length is the point, and Fastify's `send` would end it.
  */
@@ -1250,10 +1255,13 @@ const writeStalledBody = (res: ServerResponse, bytes: number, sendBytes: number,
     "content-length": String(bytes),
     "cache-control": "no-store",
   });
-  res.write(Buffer.alloc(sendBytes, 0x61));
-  const cut = setTimeout(() => {
-    res.destroy();
-  }, holdMs);
+  let cut: ReturnType<typeof setTimeout> | undefined;
+  res.write(Buffer.alloc(sendBytes, 0x61), () => {
+    if (res.destroyed) return;
+    cut = setTimeout(() => {
+      res.destroy();
+    }, holdMs);
+  });
   res.on("close", () => {
     clearTimeout(cut);
   });
@@ -1449,6 +1457,13 @@ export function buildFixture(): FastifyInstance {
 
   // Per-URL request counter for retry/throughput assertions (/__request-counts).
   const hits = new Map<string, number>();
+  // `/stalled-body` answers still held open. A connection in use keeps a closing
+  // server waiting, so closing cuts them instead of waiting out their hold.
+  const stalled = new Set<ServerResponse>();
+  app.addHook("preClose", (done) => {
+    for (const res of stalled) res.destroy();
+    done();
+  });
   // Per-key failure counter backing /fails-then-succeeds.
   const failureCounts = new Map<string, number>();
   // Per-kind-and-key read counter backing /changing/*.
@@ -2266,14 +2281,18 @@ export function buildFixture(): FastifyInstance {
       },
     },
     (request, reply) => {
-      const bytes = request.query.bytes ?? 1_048_576;
+      // Above a 1 MiB cap on bodies: a consumer that reads bodies up to its cap reads one of exactly that length.
+      const bytes = request.query.bytes ?? 2 * 1_048_576;
       const sendBytes = request.query.sendBytes ?? 65_536;
       const holdMs = request.query.holdMs ?? 30_000;
       if (sendBytes >= bytes) {
         return reply.code(400).send({ error: "sendBytes must be less than bytes, or the body would be whole" });
       }
       reply.hijack();
-      writeStalledBody(reply.raw, bytes, sendBytes, holdMs);
+      const res = reply.raw;
+      stalled.add(res);
+      res.on("close", () => stalled.delete(res));
+      writeStalledBody(res, bytes, sendBytes, holdMs);
       return reply;
     },
   );

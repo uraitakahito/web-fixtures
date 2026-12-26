@@ -219,6 +219,30 @@ describe("controllable responses", () => {
     expect(Date.now() - started).toBeGreaterThanOrEqual(150);
   });
 
+  it("/stalled-body sends all of a large start before the hold begins, even with holdMs=0", async () => {
+    // Counting the hold from the write call, not from when the bytes left, cut this short of sendBytes.
+    const res = await readStalled(`/stalled-body?bytes=${String(16 * 1024 * 1024)}&sendBytes=${String(8 * 1024 * 1024)}&holdMs=0`);
+    expect(res).toEqual({ declared: String(16 * 1024 * 1024), received: 8 * 1024 * 1024, ended: "aborted" });
+  });
+
+  it("/stalled-body does not keep a closing fixture waiting out the hold", async () => {
+    await app.listen({ port: 0, host: "127.0.0.1" });
+    const { port } = app.server.address() as AddressInfo;
+    const ended = new Promise<void>((resolve, reject) => {
+      get(`http://127.0.0.1:${String(port)}/stalled-body?bytes=1000&sendBytes=100&holdMs=30000`, (res) => {
+        res.once("data", () => {
+          const started = Date.now();
+          void app.close().then(() => {
+            expect(Date.now() - started).toBeLessThan(1000);
+            resolve();
+          }, reject);
+        });
+        res.on("error", () => undefined);
+      }).on("error", reject);
+    });
+    await ended;
+  });
+
   it("/stalled-body with sendBytes=0 sends the head and no body at all", async () => {
     const res = await readStalled("/stalled-body?bytes=10&sendBytes=0&holdMs=0");
     expect(res).toEqual({ declared: "10", received: 0, ended: "aborted" });

@@ -365,8 +365,13 @@ that treats "response received" as "done" passes `/slow-response` and hangs on `
 Declares a `Content-Length` of `bytes`, sends the first `sendBytes` of them at
 once, and then sends nothing. The connection stays open for `holdMs` and is then
 cut, so the body never completes. A client that closes first ends the wait.
-Defaults to 1 MiB declared, 64 KiB sent and a 30-second hold. `sendBytes` has
-to be less than `bytes`.
+The hold starts once the `sendBytes` have left. Closing the fixture cuts the
+connections it still holds. Defaults to 2 MiB declared, 64 KiB sent and a
+30-second hold. `sendBytes` has to be less than `bytes`.
+
+Declare more than the consumer's cap on a body. A consumer that reads bodies up
+to its cap reads one that is exactly as long as the cap, and one it reads may
+not reach the page until it ends.
 
 `/large-body` cannot stand in for this. It sends the whole body at once, and a
 browser keeps receiving it even while the page has stopped reading, so whether
