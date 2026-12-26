@@ -690,10 +690,13 @@ worker は種類（`MARKED_SERVICE_WORKER_KINDS`）ごとの形で答える:
 | `synth` | `data.json` に、自分で作った本文 `{"from":"service-worker"}` で答える |
 | `rewrite` | `data.json` をサーバに聞き、`"rewritten": true` を足して返す |
 | `late-frame` | `synth` と同じく答えるが、ページを claim しない。ページは worker が有効になるのを待って iframe `/marked/service-worker/late-frame/frame/<name>?tag=` を足し、worker はその iframe を初めから支配し、iframe は `data.json` を `from=<name>-frame` として取りに行く |
+| `worker` | `synth` と同じく答える。worker がページを支配した後、ページは dedicated worker `/marked/service-worker/worker/worker.js?from=<name>&tag=` も起こし、service worker はそれも支配し、それは `data.json` を `from=<name>-worker` として取りに行く |
 
-`synth` と `late-frame` は、`data.json` にサーバへ聞かずに答える。要求ログにそれが在れば、その要求は worker を通らなかった。
+`synth`・`late-frame`・`worker` は、`data.json` にサーバへ聞かずに答える。要求ログにそれが在れば、その要求は worker を通らなかった。
 service worker は secure context でしか登録できないので、localhost でない名前の素の http では、ブラウザにその origin を
 secure と扱わせる要がある（Chrome の `--unsafely-treat-insecure-origin-as-secure`）。印は持たない。
+
+### `/marked/kinds/:name?tag=` ― ふつうの fetch の外の要求
 
 読み込み時に `data.json` を 5 通りの仕方で、それぞれ `from=<name>-<kind>` として求める。
 beacon（`navigator.sendBeacon`。POST）、`keepalive` の fetch、`<link rel="prefetch">`、`<link rel="preload">`、`EventSource` の 5 つ。

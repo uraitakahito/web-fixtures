@@ -778,6 +778,7 @@ const markedServiceWorkerHtml = (kind: MarkedServiceWorkerKind, name: string, ta
       new Promise((resolve) => setTimeout(resolve, 2000)),
     ]);
   }
+  ${kind === "worker" ? `new Worker("${scope}worker.js?from=${name}&tag=${tag}");` : ""}
   const img = new Image();
   img.src = "/marked/asset/pixel.svg?from=${name}&tag=${tag}";
   document.body.appendChild(img);
@@ -790,6 +791,11 @@ const markedServiceWorkerHtml = (kind: MarkedServiceWorkerKind, name: string, ta
 })();
 </script></body></html>`;
 };
+
+/** The dedicated worker a `worker` page starts. It fetches `data.json` as `<from>-worker`. */
+const MARKED_SERVICE_WORKER_DEDICATED_JS = `const q = new URLSearchParams(self.location.search);
+fetch("/marked/asset/data.json?from=" + q.get("from") + "-worker&tag=" + q.get("tag"));
+`;
 
 /** The iframe a `late-frame` page adds. It fetches `data.json` as `<name>-frame`. */
 const markedServiceWorkerFrameHtml = (name: string, tag: string): string =>
@@ -809,6 +815,7 @@ const markedServiceWorkerJs = (kind: MarkedServiceWorkerKind): string => {
     event.respondWith(fetch(event.request).then((r) => r.json()).then((body) => new Response(JSON.stringify({ ...body, rewritten: true }), { headers: { "content-type": "application/json" } })));
   }`,
     "late-frame": `if (url.pathname === "/marked/asset/data.json") event.respondWith(${made});`,
+    worker: `if (url.pathname === "/marked/asset/data.json") event.respondWith(${made});`,
   };
   const install =
     kind === "cache"
@@ -2000,6 +2007,12 @@ export function buildFixture(): FastifyInstance {
       },
     },
     (request, reply) => reply.type("text/javascript").send(markedServiceWorkerJs(request.params.kind)),
+  );
+
+  app.get<{ Querystring: { from: string; tag: string } }>(
+    "/marked/service-worker/worker/worker.js",
+    { schema: { querystring: slugs(["from", "tag"]) } },
+    (_request, reply) => reply.type("text/javascript").send(MARKED_SERVICE_WORKER_DEDICATED_JS),
   );
 
   app.get<{ Params: { kind: MarkedServiceWorkerKind; name: string }; Querystring: { tag: string } }>(

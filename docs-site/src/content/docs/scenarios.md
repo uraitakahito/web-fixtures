@@ -748,12 +748,15 @@ scope `/marked/service-worker/<kind>/`, waits until the worker controls the page
 | `synth` | answers `data.json` with a body it makes, `{"from":"service-worker"}` |
 | `rewrite` | asks the server for `data.json` and adds `"rewritten": true` |
 | `late-frame` | answers like `synth`, but never claims the page: the page waits until the worker is active and adds the iframe `/marked/service-worker/late-frame/frame/<name>?tag=`, which the worker controls from the start and which fetches `data.json` as `from=<name>-frame` |
+| `worker` | answers like `synth`; once the worker controls the page, the page also starts the dedicated worker `/marked/service-worker/worker/worker.js?from=<name>&tag=`, which the service worker controls too and which fetches `data.json` as `from=<name>-worker` |
 
-`synth` and `late-frame` answer `data.json` without asking the server: when the
+`synth`, `late-frame` and `worker` answer `data.json` without asking the server: when the
 request log holds it, the request did not go through the worker. A service
 worker registers only in a secure context, so over plain http on a name other
 than localhost the browser needs the origin treated as secure (Chrome's `--unsafely-treat-insecure-origin-as-secure`).
 Carries no token.
+
+### `/marked/kinds/:name?tag=` — requests outside an ordinary fetch
 
 Asks for `data.json` five ways on load, each as `from=<name>-<kind>`: a beacon
 (`navigator.sendBeacon`, a POST), a `keepalive` fetch, `<link rel="prefetch">`,

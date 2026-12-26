@@ -103,8 +103,11 @@ export type MarkedConsoleMode = (typeof MARKED_CONSOLE_MODES)[number];
  * - `late-frame` — like `synth`, but never claims the page: the page waits until
  *   the worker is active and adds an iframe, which the worker controls from the
  *   start, and the iframe fetches `data.json` as `<name>-frame`.
+ * - `worker` — like `synth`; once it controls the page, the page also starts a
+ *   dedicated worker, which the service worker controls too, and which fetches
+ *   `data.json` as `<name>-worker`.
  */
-export const MARKED_SERVICE_WORKER_KINDS = ["passthrough", "cache", "synth", "rewrite", "late-frame"] as const;
+export const MARKED_SERVICE_WORKER_KINDS = ["passthrough", "cache", "synth", "rewrite", "late-frame", "worker"] as const;
 
 /** One of {@link MARKED_SERVICE_WORKER_KINDS}. */
 export type MarkedServiceWorkerKind = (typeof MARKED_SERVICE_WORKER_KINDS)[number];

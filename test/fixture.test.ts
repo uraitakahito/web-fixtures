@@ -1486,8 +1486,13 @@ describe("pages a consumer must not keep", () => {
       URLSearchParams,
       Response,
       JSON,
-      fetch: (request: unknown) => Promise.resolve({ asked: request }),
-      caches: { open: () => Promise.resolve({ addAll: (urls: string[]) => Promise.resolve(urls) }), match: () => Promise.resolve(undefined) },
+      // The server, as the worker sees it: data.json answers {"ok":true}, as the fixture does.
+      fetch: (request: { url: string }) => Promise.resolve(new Response(JSON.stringify({ ok: true, asked: request.url }))),
+      caches: {
+        open: () => Promise.resolve({ addAll: (urls: string[]) => Promise.resolve(urls) }),
+        match: (request: { url: string }) =>
+          Promise.resolve(request.url.includes("pixel.svg") ? new Response("cached") : undefined),
+      },
     });
     /** Fires `fetch` for `requestUrl`; the answer, or undefined when the worker let the browser ask. */
     const fetchEvent = (requestUrl: string): unknown => {
@@ -1523,7 +1528,7 @@ describe("pages a consumer must not keep", () => {
       const { listeners } = await run(kind);
       expect([...listeners.keys()], kind).toEqual(kind === "late-frame" ? ["install", "fetch"] : ["install", "activate", "fetch"]);
     }
-    for (const kind of ["synth", "late-frame"] as const) {
+    for (const kind of ["synth", "late-frame", "worker"] as const) {
       const { fetchEvent } = await run(kind);
       const made = fetchEvent(data) as Response;
       expect(await made.json(), kind).toEqual({ from: "service-worker" });
@@ -1532,10 +1537,30 @@ describe("pages a consumer must not keep", () => {
     }
     // passthrough asks the server for what is under /marked/asset/ and lets the rest go.
     const passthrough = await run("passthrough");
-    expect(await (passthrough.fetchEvent(data) as Promise<unknown>)).toEqual({ asked: { url: `http://fixture${data}` } });
+    expect(await ((await (passthrough.fetchEvent(data) as Promise<Response>)).json())).toEqual({ ok: true, asked: `http://fixture${data}` });
     expect(passthrough.fetchEvent(scenarios.markedServiceWorker("passthrough", "public", "t1"))).toBeUndefined();
-    // cache answers everything, from the cache or the server.
-    expect((await run("cache")).fetchEvent(data)).toBeInstanceOf(Promise);
+    // rewrite asks the server and adds "rewritten": true.
+    const rewritten: unknown = await ((await ((await run("rewrite")).fetchEvent(data) as Promise<Response>)).json());
+    expect(rewritten).toEqual({ ok: true, asked: `http://fixture${data}`, rewritten: true });
+    // cache answers from the cache when it holds the request, and asks the server when it does not.
+    const cache = await run("cache");
+    expect(await (await (cache.fetchEvent(scenarios.markedAsset("pixel.svg", "public", "t1")) as Promise<Response>)).text()).toBe("cached");
+    expect(await ((await (cache.fetchEvent(data) as Promise<Response>)).json())).toEqual({ ok: true, asked: `http://fixture${data}` });
+  });
+
+  it("the worker page starts a dedicated worker the service worker controls, which fetches data.json as <name>-worker", async () => {
+    const page = await fetchOk(app, scenarios.markedServiceWorker("worker", "public", "t1"));
+    expect(page.body).toContain(`new Worker("/marked/service-worker/worker/worker.js?from=public&tag=t1")`);
+    const script = await fetchOk(app, "/marked/service-worker/worker/worker.js?from=public&tag=t1");
+    expect(script.headers["content-type"]).toContain("javascript");
+    const asked: string[] = [];
+    runInNewContext(script.body, {
+      self: { location: new URL("http://fixture/marked/service-worker/worker/worker.js?from=public&tag=t1") },
+      URLSearchParams,
+      fetch: (url: string) => asked.push(url),
+    });
+    expect(asked).toEqual([scenarios.markedAsset("data.json", "public-worker", "t1")]);
+    expect(script.body).not.toMatch(TOKEN);
   });
 
   it("the cache service worker caches pixel.svg and data.json, as the page's own name, while it installs", async () => {
@@ -2176,6 +2201,7 @@ describe("malformed scenario parameters", () => {
     ["marked service worker without a tag", "/marked/service-worker/synth/public"],
     ["marked service worker script without from", "/marked/service-worker/synth/sw.js?tag=t1"],
     ["marked service worker frame of a kind with no frame", "/marked/service-worker/synth/frame/public?tag=t1"],
+    ["marked service worker dedicated worker without from", "/marked/service-worker/worker/worker.js?tag=t1"],
     ["marked kinds name that is not a name", "/marked/kinds/a%2Fb?tag=t1"],
     ["marked websocket without a tag", "/marked/websocket/public"],
     ["marked socket without from", "/marked/socket?tag=t1"],
