@@ -1371,6 +1371,50 @@ ${images}
 };
 
 /**
+ * Ceilings for `/streamed-document`. A handful of images is all it takes to
+ * outnumber a small cap on requests in flight, and the waits only have to
+ * outlast it; anything longer only makes the page slow to stop.
+ */
+const MAX_STREAMED_IMAGES = 50;
+const MAX_STREAMED_MS = 30_000;
+
+/**
+ * The head of `/streamed-document`: the images are in the head, so the browser
+ * asks for them while the document is still arriving. Each image has its own
+ * URL (`i`), so none is served from another's answer. That `/slow-response`
+ * is not an image does not stop the request; the decode fails after the
+ * answer.
+ */
+const streamedDocumentHead = (images: number, imageMs: number): string => {
+  const tags = Array.from(
+    { length: images },
+    (_, i) =>
+      `<img src="/slow-response?delayMs=${String(imageMs)}&amp;i=${String(i + 1)}" width="8" height="8" alt="image ${String(i + 1)}">`,
+  ).join("\n");
+  // Padding past the size a browser waits for before it starts to parse, so the
+  // images are asked for now and not when the tail arrives.
+  return `<!doctype html><html><head><meta charset="utf-8"><title>streamed document</title></head><body>
+<h1>streamed document</h1>
+${tags}
+<!--${" ".repeat(4096)}-->
+`;
+};
+
+async function* streamedDocument(images: number, imageMs: number, tailMs: number): AsyncGenerator<string> {
+  yield streamedDocumentHead(images, imageMs);
+  await new Promise((resolve) => setTimeout(resolve, tailMs));
+  yield `<p>the rest of the document, ${String(tailMs)}ms later</p>
+</body></html>`;
+}
+
+/** The page `via=script` starts on: it has loaded, and then a script moves the browser to the document. */
+const streamedDocumentLauncherHtml = (target: string): string =>
+  `<!doctype html><html><head><meta charset="utf-8"><title>streamed document launcher</title></head><body>
+<h1>moving to the streamed document</h1>
+<script>setTimeout(function () { location.href = ${JSON.stringify(target)}; }, 300);</script>
+</body></html>`;
+
+/**
  * Build the fixture-origin Fastify app.
  *
  * Same core in two shapes: import it for in-process tests (via `app.inject`)
@@ -2014,6 +2058,38 @@ export function buildFixture(): FastifyInstance {
         .type("application/octet-stream")
         .header("cache-control", "no-store")
         .send(noise(request.query.bytes ?? 250_000, request.query.seed ?? 1)),
+  );
+
+  // A document still loading while its images are in flight (src/scenarios.ts).
+  // `via` reaches the same document through a 302 or a script; the target is
+  // the same URL without `via`.
+  app.get<{ Querystring: { images?: number; imageMs?: number; tailMs?: number; via?: "redirect" | "script" } }>(
+    "/streamed-document",
+    {
+      schema: {
+        querystring: {
+          type: "object",
+          properties: {
+            images: { type: "integer", minimum: 0, maximum: MAX_STREAMED_IMAGES },
+            imageMs: { type: "integer", minimum: 0, maximum: MAX_STREAMED_MS },
+            tailMs: { type: "integer", minimum: 0, maximum: MAX_STREAMED_MS },
+            via: { type: "string", enum: ["redirect", "script"] },
+          },
+        },
+      },
+    },
+    (request, reply) => {
+      const images = request.query.images ?? 5;
+      const imageMs = request.query.imageMs ?? 1_000;
+      const tailMs = request.query.tailMs ?? 3_000;
+      const via = request.query.via;
+      if (via !== undefined) {
+        const target = `/streamed-document?images=${String(images)}&imageMs=${String(imageMs)}&tailMs=${String(tailMs)}`;
+        if (via === "redirect") return reply.redirect(target, 302);
+        return reply.type("text/html").send(streamedDocumentLauncherHtml(target));
+      }
+      return reply.type("text/html").send(Readable.from(streamedDocument(images, imageMs, tailMs)));
+    },
   );
 
   // The page that makes a consumer's WARC rollover fire. Defaults to

@@ -24,6 +24,18 @@ export interface MarkedOpenerOptions {
   readonly embedOrigin?: string;
 }
 
+/** How {@link scenarios.streamedDocument} is built and reached. Each field has the page's default when left out. */
+export interface StreamedDocumentOptions {
+  /** How many images the head asks for. The page's default is 5. */
+  readonly images?: number;
+  /** Milliseconds each image takes to answer. The page's default is 1000. */
+  readonly imageMs?: number;
+  /** Milliseconds between the head and the rest of the document. The page's default is 3000. */
+  readonly tailMs?: number;
+  /** Reach the document through a 302 (`redirect`) or a script on a page that has loaded (`script`). */
+  readonly via?: "redirect" | "script";
+}
+
 // #region scenarios
 export const scenarios = {
   /** Plain 200 HTML, no script and no sub-resources — the success baseline. */
@@ -113,6 +125,25 @@ export const scenarios = {
    */
   warcRollover: (resources: number, bytes: number): string =>
     `/warc/rollover?resources=${String(resources)}&bytes=${String(bytes)}`,
+  /**
+   * A document still loading while its images are in flight: the head, with
+   * `images` `<img>`s that are each {@link scenarios.slowResponse} of `imageMs`,
+   * is sent at once, and the rest follows `tailMs` later. With `via: "redirect"`
+   * the document is reached through a 302, with `via: "script"` through
+   * `location.href` from a page that has already loaded — the two ways a
+   * document other than the first one becomes the page. Exercises a consumer's
+   * cap on requests in flight (BrowserHive's `maxPendingRequests`): the document
+   * is the oldest of them.
+   */
+  streamedDocument: (options: StreamedDocumentOptions = {}): string => {
+    const query = new URLSearchParams();
+    if (options.images !== undefined) query.set("images", String(options.images));
+    if (options.imageMs !== undefined) query.set("imageMs", String(options.imageMs));
+    if (options.tailMs !== undefined) query.set("tailMs", String(options.tailMs));
+    if (options.via !== undefined) query.set("via", options.via);
+    const search = query.toString();
+    return search === "" ? "/streamed-document" : `/streamed-document?${search}`;
+  },
   /**
    * Fills both web storage areas until they total `bytes` — exercises the caps
    * a consumer puts on the storage values it records.

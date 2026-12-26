@@ -178,6 +178,9 @@ Note where the delay is: before the *response*, not during it. The socket is
 open and nothing arrives — the case that hangs a naive fetch forever. For a
 response that starts and then stalls, use `/slow-body`.
 
+An optional `i` is accepted and ignored. It is there so `/streamed-document`
+can give each of its images its own URL.
+
 ### `/block-main-thread?holdMs=&repeatForMs=` — a page that stops responding
 
 Holds the page's main thread for `holdMs` at a time, repeating for
@@ -328,6 +331,23 @@ past the limit, and the remaining three (750 KB) stay in the second file. The
 images are all the same size, so the order they arrive in does not change the
 count. The bytes are not an image; the browser requests them all the same, and
 the failed decode comes after the response has been recorded.
+
+### `/streamed-document?images=&imageMs=&tailMs=&via=` — a document still loading while its images are in flight
+
+A document whose head, with `images` images, is sent at once and whose rest
+follows `tailMs` later. Each image is `/slow-response` of `imageMs`, with its
+own `i`. Defaults to 5 images of 1000 ms and a tail 3000 ms later.
+
+`via=redirect` answers with a 302 to the same document without `via`.
+`via=script` answers with a page that has loaded and, 300 ms later, sets
+`location.href` to it. These are the two ways a document other than the first
+one becomes the page: after a redirect, and after a scripted navigation.
+
+A consumer that caps the requests it follows at once has to choose one to drop
+when the cap is reached. On this page the oldest of them is the document
+itself, still loading: a consumer that drops the oldest loses the page while
+keeping its images. With BrowserHive's `maxPendingRequests` at 3, the defaults
+reach the cap before the document finishes.
 
 ### `/slow-body?bytes=&overMs=` — slow bodies
 

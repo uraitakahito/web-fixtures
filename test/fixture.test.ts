@@ -163,6 +163,31 @@ describe("controllable responses", () => {
     expect(res.rawPayload.length).toBe(100);
   });
 
+  it("/streamed-document sends the head with its images before the rest of the document", async () => {
+    const res = await fetchOk(app, "/streamed-document?images=3&imageMs=0&tailMs=0");
+    expect(res.headers["content-type"]).toContain("text/html");
+    const body = res.body;
+    expect(body.match(/<img src="\/slow-response\?delayMs=0&amp;i=\d"/g)).toEqual([
+      '<img src="/slow-response?delayMs=0&amp;i=1"',
+      '<img src="/slow-response?delayMs=0&amp;i=2"',
+      '<img src="/slow-response?delayMs=0&amp;i=3"',
+    ]);
+    // The images come before the rest, so a browser asks for them while the document is still arriving
+    expect(body.indexOf("i=3")).toBeLessThan(body.indexOf("the rest of the document"));
+  });
+
+  it("/streamed-document?via=redirect reaches the same document through a 302", async () => {
+    const res = await app.inject("/streamed-document?images=2&imageMs=10&tailMs=20&via=redirect");
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe("/streamed-document?images=2&imageMs=10&tailMs=20");
+  });
+
+  it("/streamed-document?via=script is a page that has loaded and then moves to the document", async () => {
+    const res = await fetchOk(app, "/streamed-document?images=2&imageMs=10&tailMs=20&via=script");
+    expect(res.body).toContain('location.href = "/streamed-document?images=2&imageMs=10&tailMs=20"');
+    expect(res.body).not.toContain("<img");
+  });
+
   it("/slow-body trickles the requested number of bytes", async () => {
     const res = await fetchOk(app, "/slow-body?bytes=50&overMs=0");
     expect(res.rawPayload.length).toBe(50);
@@ -1954,6 +1979,9 @@ describe("malformed scenario parameters", () => {
     ["storage bytes not a number", "/large-storage?bytes=abc"],
     ["storage bytes over the quota-derived ceiling", "/large-storage?bytes=67108864"],
     ["slow-body overMs not a number", "/slow-body?bytes=10&overMs=abc"],
+    ["streamed-document images over the ceiling", "/streamed-document?images=51"],
+    ["streamed-document tailMs over the ceiling", "/streamed-document?tailMs=30001"],
+    ["streamed-document via not a known way", "/streamed-document?via=meta"],
     ["hops not a number", "/server-redirect-chain/abc"],
     ["failTimes not a number", "/fails-then-succeeds?failTimes=abc"],
     ["afterMs not a number", "/links/js-late?afterMs=abc"],
@@ -2026,6 +2054,8 @@ describe("malformed scenario parameters", () => {
     ["/large-body?bytes=100", 200],
     ["/large-storage?bytes=2048", 200],
     ["/slow-body?bytes=10&overMs=0", 200],
+    ["/streamed-document?images=0&imageMs=0&tailMs=0", 200],
+    ["/slow-response?delayMs=0&i=7", 200],
     ["/links/js-late?afterMs=0", 200],
     ["/fetch-late?afterMs=0&takesMs=0", 200],
     ["/ticker?periodMs=10&forMs=0", 200],

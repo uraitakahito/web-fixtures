@@ -22,6 +22,10 @@ describe("scenarios URL contract", () => {
     expect(scenarios.compressibleBody(5_000_000)).toBe("/compressible-body?bytes=5000000");
     expect(scenarios.warcNoise(250_000, 3)).toBe("/warc/noise?bytes=250000&seed=3");
     expect(scenarios.warcRollover(8, 250_000)).toBe("/warc/rollover?resources=8&bytes=250000");
+    expect(scenarios.streamedDocument()).toBe("/streamed-document");
+    expect(scenarios.streamedDocument({ images: 6, imageMs: 1500, tailMs: 4000, via: "redirect" })).toBe(
+      "/streamed-document?images=6&imageMs=1500&tailMs=4000&via=redirect",
+    );
     expect(scenarios.fetchStorm(5_000_000, 40, 3)).toBe(
       "/fetch-storm?bytes=5000000&everyMs=40&burst=3&forMs=30000",
     );
@@ -135,6 +139,7 @@ describe("every scenario reaches the fixture", () => {
     ["compressibleBody", scenarios.compressibleBody(256)],
     ["warcNoise", scenarios.warcNoise(64, 1)],
     ["warcRollover", scenarios.warcRollover(2, 64)],
+    ["streamedDocument", scenarios.streamedDocument({ images: 1, imageMs: 0, tailMs: 0 })],
     ["fetchStorm", scenarios.fetchStorm(256, 50, 2, 100)],
     ["linkLeaf", scenarios.linkLeaf(1)],
     ["linkJsLate", scenarios.linkJsLate(50)],
