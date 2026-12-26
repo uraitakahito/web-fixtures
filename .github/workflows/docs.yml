@@ -36,7 +36,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry-1.outputs.page_url || steps.deployment-retry-2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -71,5 +71,38 @@ jobs:
         with:
           path: docs-site/dist
 
+      # deploy-pages fails now and then for reasons on GitHub's side, and
+      # gives up at once on both of the two seen here:
+      #   - "No artifacts named "github-pages" were found": it looks the
+      #     artifact up once, and right after the upload above the listing can
+      #     still miss it (actions/deploy-pages#451; on v0.39.0, v0.39.1 and
+      #     v0.44.0 the lookup came 0.3-0.4 s after the upload and found 0).
+      #   - "Deployment failed, try again later.": the deployment was created
+      #     and Pages reported it failed (actions/deploy-pages#418; v0.44.0).
+      # So deploy again in this same job, after a wait. Not a re-run of the
+      # job: that uploads a second github-pages artifact to the run, and the
+      # lookup then fails on finding two. Drop the retries once deploy-pages
+      # retries the lookup itself (actions/deploy-pages#455) — though that does
+      # not cover the second failure.
       - id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before deploying again
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 10
+
+      - id: deployment-retry-1
+        name: Deploy to GitHub Pages again
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before the last deploy
+        if: steps.deployment-retry-1.outcome == 'failure'
+        run: sleep 30
+
+      - id: deployment-retry-2
+        name: Deploy to GitHub Pages, last try
+        if: steps.deployment-retry-1.outcome == 'failure'
         uses: actions/deploy-pages@v5
