@@ -682,7 +682,8 @@ Starts a dedicated worker on load. The worker's script is
 
 `&embedOrigin=<origin>` starts the worker inside an iframe served by that
 origin, so the worker belongs to a frame from another site. The page then only
-holds the iframe.
+holds the iframe. Only a bare origin is accepted (`http://name:port`, no path);
+anything else is a 400.
 
 ### `/marked/shared-worker/:name?tag=` — a shared worker's own request
 

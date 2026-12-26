@@ -582,13 +582,13 @@ URL はページを残したかどうかに関わらず archive の索引に入�
 ページだけを見ている消費者には、そこで起きることが見えない。
 受け付けるのは素の origin（`http://name:port`、path なし）だけで、`embed` と組でしか使えない。
 それ以外は 400 になる。
+埋めたページの画像と fetch は、そのページを配った方へ届く。
+要求ログの各行には `host` が付き、要求がどの名前で届いたかを言う。
 
 `&innerEmbed=<inner>` を付けると、埋めたページがさらに印付きのページ `<inner>` を埋め、`&innerEmbedOrigin=<origin>` がそれを別の web-fixtures から配る。
 `a` が `b` を埋め、その中で `a` をもう 1 度埋めると、別サイトのフレームの中、2 段下に、最初のサイトのフレームが入る。
 ページ自身のフレームの下まで辿る消費者だけが届くフレームになる。入れ子はそこで止まる。
 `innerEmbed` は `embed` と、`innerEmbedOrigin` は `innerEmbed` と組でしか使えず、それ以外は 400 になる。
-埋めたページの画像と fetch は、そのページを配った方へ届く。
-要求ログの各行には `host` が付き、要求がどの名前で届いたかを言う。
 
 ### `/marked/text/:name?tag=` ― 印を `text/plain` で
 
@@ -635,7 +635,7 @@ worker のスクリプトは `/marked/asset/worker.js?from=<name>&tag=<tag>` で
 この要求はページではなく worker から出る。
 
 `&embedOrigin=<origin>` を付けると、その origin から配る iframe の中で worker を起こすので、worker は別サイトのフレームのものになる。
-ページ自身は iframe を持つだけ。
+ページ自身は iframe を持つだけ。受け付けるのは素の origin（`http://name:port`、path なし）だけで、それ以外は 400 になる。
 
 ### `/marked/shared-worker/:name?tag=` ― shared worker 自身の要求
 
