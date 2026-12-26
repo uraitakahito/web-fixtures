@@ -84,6 +84,20 @@ describe("browser scenario input compatibility", () => {
       scenarios.randomFrameOther("http://fixture-secondary-3-b.site.test:8080"),
     ],
     ["randomBusy a million draws before the pick", scenarios.randomBusy(1_000_000)],
+    [
+      "markedPage a → b → a, as BrowserHive's recording-scope e2e asks for it",
+      scenarios.markedPage("public", "rs2", "middle", {
+        embedOrigin: "http://fixture-secondary-3-b.site.test:8080",
+        innerEmbed: "secret",
+        innerEmbedOrigin: "http://fixture-secondary-3-a.site.test:8080",
+      }),
+    ],
+    [
+      "markedWorker started in an iframe from another site",
+      scenarios.markedWorker("public", "rs4", { embedOrigin: "http://fixture-secondary-3-b.site.test:8080" }),
+    ],
+    ["markedSharedWorker public", scenarios.markedSharedWorker("public", "rs5")],
+    ["markedAsset shared-worker.js", scenarios.markedAsset("shared-worker.js", "public", "rs5")],
   ])("%s is not refused", async (name, path) => {
     // 404, 503 and 302 are all legitimate answers; 400 means a bound is too
     // tight and the submodule bump would break the downstream suite.

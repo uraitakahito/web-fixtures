@@ -373,11 +373,22 @@ export const scenarios = {
    * that iframe from another instance of this fixture — a bare origin such as
    * `http://web-fixtures-b.example:8080`. Under another name it is another
    * site, and a browser gives the iframe a process of its own.
+   *
+   * `innerEmbed` makes the embedded page embed marked page `innerEmbed` in turn,
+   * served by `innerEmbedOrigin` — `a` embedding `b` embedding `a` again puts a
+   * frame from the first site two levels down, inside a frame from another site.
    */
-  markedPage: (name: string, tag: string, embed?: string, opts: { embedOrigin?: string } = {}): string =>
+  markedPage: (
+    name: string,
+    tag: string,
+    embed?: string,
+    opts: { embedOrigin?: string; innerEmbed?: string; innerEmbedOrigin?: string } = {},
+  ): string =>
     `/marked/page/${name}?tag=${tag}` +
     (embed === undefined ? "" : `&embed=${embed}`) +
-    (opts.embedOrigin === undefined ? "" : `&embedOrigin=${encodeURIComponent(opts.embedOrigin)}`),
+    (opts.embedOrigin === undefined ? "" : `&embedOrigin=${encodeURIComponent(opts.embedOrigin)}`) +
+    (opts.innerEmbed === undefined ? "" : `&innerEmbed=${opts.innerEmbed}`) +
+    (opts.innerEmbedOrigin === undefined ? "" : `&innerEmbedOrigin=${encodeURIComponent(opts.innerEmbedOrigin)}`),
   /** The same three tokens as a `text/plain` document — for policies by media type. */
   markedText: (name: string, tag: string): string => `/marked/text/${name}?tag=${tag}`,
   /**
@@ -432,8 +443,23 @@ export const scenarios = {
    * Starts a dedicated worker on load. The worker's script,
    * {@link scenarios.markedAsset} `worker.js` with `from=<name>`, fetches
    * `data.json` as `from=<name>-worker`. Carries no token itself.
+   *
+   * `embedOrigin` starts the worker inside an iframe served by that origin —
+   * another site — so the worker belongs to the frame. The page itself then
+   * only holds the iframe.
    */
-  markedWorker: (name: string, tag: string): string => `/marked/worker/${name}?tag=${tag}`,
+  markedWorker: (name: string, tag: string, opts: { embedOrigin?: string } = {}): string =>
+    `/marked/worker/${name}?tag=${tag}` +
+    (opts.embedOrigin === undefined ? "" : `&embedOrigin=${encodeURIComponent(opts.embedOrigin)}`),
+  /**
+   * Starts a shared worker on load. Its script, {@link scenarios.markedAsset}
+   * `shared-worker.js` with `from=<name>`, fetches `data.json` as
+   * `from=<name>-shared-worker`. Carries no token itself.
+   *
+   * A browser runs a shared worker apart from the page's own targets — the case
+   * a consumer that follows only the page's frames and workers misses.
+   */
+  markedSharedWorker: (name: string, tag: string): string => `/marked/shared-worker/${name}?tag=${tag}`,
   /**
    * On load, asks for `data.json` in each of the ways of `MARKED_KINDS` — a
    * beacon, a `keepalive` fetch, prefetch and preload links, an `EventSource` —
@@ -509,10 +535,15 @@ export const scenarios = {
     `/marked/console/${mode}/${name}/worker.js?tag=${tag}`,
   /**
    * What marked page `from` loads: the image it paints, the JSON its script
-   * fetches, and the script a {@link scenarios.markedWorker} page runs in its
-   * worker. None carries a token.
+   * fetches, the script a {@link scenarios.markedWorker} page runs in its
+   * worker, and the one a {@link scenarios.markedSharedWorker} page runs in its
+   * shared worker. None carries a token.
    */
-  markedAsset: (file: "pixel.svg" | "data.json" | "worker.js", from: string, tag: string): string =>
+  markedAsset: (
+    file: "pixel.svg" | "data.json" | "worker.js" | "shared-worker.js",
+    from: string,
+    tag: string,
+  ): string =>
     `/marked/asset/${file}?from=${from}&tag=${tag}`,
 
   /**

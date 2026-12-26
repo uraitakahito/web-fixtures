@@ -39,6 +39,22 @@ describe("scenarios URL contract", () => {
     expect(scenarios.markedAsset("worker.js", "public", "d10")).toBe("/marked/asset/worker.js?from=public&tag=d10");
     expect(scenarios.markedPopup("secret", "d6")).toBe("/marked/popup/secret?tag=d6");
     expect(scenarios.markedWorker("public", "d10")).toBe("/marked/worker/public?tag=d10");
+    expect(scenarios.markedWorker("public", "d10", { embedOrigin: "http://b.test:8080" })).toBe(
+      "/marked/worker/public?tag=d10&embedOrigin=http%3A%2F%2Fb.test%3A8080",
+    );
+    expect(scenarios.markedSharedWorker("public", "d10")).toBe("/marked/shared-worker/public?tag=d10");
+    expect(scenarios.markedAsset("shared-worker.js", "public", "d10")).toBe(
+      "/marked/asset/shared-worker.js?from=public&tag=d10",
+    );
+    expect(
+      scenarios.markedPage("public", "d10", "m", {
+        embedOrigin: "http://b.test:8080",
+        innerEmbed: "secret",
+        innerEmbedOrigin: "http://a.test:8080",
+      }),
+    ).toBe(
+      "/marked/page/public?tag=d10&embed=m&embedOrigin=http%3A%2F%2Fb.test%3A8080&innerEmbed=secret&innerEmbedOrigin=http%3A%2F%2Fa.test%3A8080",
+    );
     expect(scenarios.markedKinds("public", "d9")).toBe("/marked/kinds/public?tag=d9");
     expect(scenarios.markedWebSocket("public", "d12")).toBe("/marked/websocket/public?tag=d12");
     expect(scenarios.markedSocket("public", "d12")).toBe("/marked/socket?from=public&tag=d12");
@@ -134,6 +150,7 @@ describe("every scenario reaches the fixture", () => {
     ["markedPopup", scenarios.markedPopup("secret", "contract")],
     ["markedOpener", scenarios.markedOpener("secret", "contract")],
     ["markedWorker", scenarios.markedWorker("public", "contract")],
+    ["markedSharedWorker", scenarios.markedSharedWorker("public", "contract")],
     ["markedKinds", scenarios.markedKinds("public", "contract")],
     ["markedWebSocket", scenarios.markedWebSocket("public", "contract")],
     ["markedSocket", scenarios.markedSocket("public", "contract")],

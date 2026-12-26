@@ -1224,6 +1224,27 @@ describe("pages a consumer must not keep", () => {
     expect(there.body.replace(origin, "")).toBe(here.body);
   });
 
+  it("innerEmbed makes the embedded page embed one more, from innerEmbedOrigin", async () => {
+    const b = "http://web-fixtures-b.test:8080";
+    const a = "http://web-fixtures-a.test:8080";
+    const outer = await fetchOk(
+      app,
+      scenarios.markedPage("public", "t1", "middle", { embedOrigin: b, innerEmbed: "secret", innerEmbedOrigin: a }),
+    );
+    // The iframe asks the other site for the middle page, and tells it what to embed.
+    expect(outer.body).toContain(
+      `<iframe src="${b}/marked/page/middle?tag=t1&amp;embed=secret&amp;embedOrigin=${encodeURIComponent(a)}"`,
+    );
+    // What the middle page then serves: an iframe back on the first site, and no deeper.
+    const middle = await fetchOk(app, scenarios.markedPage("middle", "t1", "secret", { embedOrigin: a }));
+    expect(middle.body).toContain(`<iframe src="${a}/marked/page/secret?tag=t1"`);
+    const inner = await fetchOk(app, scenarios.markedPage("secret", "t1"));
+    expect(inner.body).not.toContain("<iframe");
+    // Without innerEmbed, the iframe's URL is the one it always was.
+    const flat = await fetchOk(app, scenarios.markedPage("public", "t1", "middle", { embedOrigin: b }));
+    expect(flat.body).toContain(`<iframe src="${b}/marked/page/middle?tag=t1"`);
+  });
+
   it("/marked/text/:name serves the same tokens as text/plain", async () => {
     const res = await fetchOk(app, scenarios.markedText("secret", "t1"));
     const t = markedTokens("secret", "t1");
@@ -1339,6 +1360,29 @@ describe("pages a consumer must not keep", () => {
       fetch: (url: string) => asked.push(url),
     });
     expect(asked).toEqual([scenarios.markedAsset("data.json", "public-worker", "t1")]);
+    for (const res of [page, script]) expect(res.body).not.toMatch(TOKEN);
+  });
+
+  it("/marked/worker/:name with embedOrigin holds an iframe that starts the worker, and starts none itself", async () => {
+    const origin = "http://other:8080";
+    const res = await fetchOk(app, scenarios.markedWorker("public", "t1", { embedOrigin: origin }));
+    expect(res.body).toContain(`<iframe src="${origin}/marked/worker/public?tag=t1"`);
+    expect(res.body).not.toContain("<script");
+    expect(res.body).not.toMatch(TOKEN);
+  });
+
+  it("/marked/shared-worker/:name starts a shared worker whose own fetch asks for data.json as <name>-shared-worker", async () => {
+    const page = await fetchOk(app, scenarios.markedSharedWorker("public", "t1"));
+    expect(page.body).toContain(`new SharedWorker("${scenarios.markedAsset("shared-worker.js", "public", "t1")}")`);
+    const script = await fetchOk(app, scenarios.markedAsset("shared-worker.js", "public", "t1"));
+    expect(script.headers["content-type"]).toContain("javascript");
+    const asked: string[] = [];
+    runInNewContext(script.body, {
+      self: { location: new URL(`http://fixture${scenarios.markedAsset("shared-worker.js", "public", "t1")}`) },
+      URLSearchParams,
+      fetch: (url: string) => asked.push(url),
+    });
+    expect(asked).toEqual([scenarios.markedAsset("data.json", "public-shared-worker", "t1")]);
     for (const res of [page, script]) expect(res.body).not.toMatch(TOKEN);
   });
 
@@ -1946,6 +1990,12 @@ describe("malformed scenario parameters", () => {
     ["marked asset without from", "/marked/asset/pixel.svg?tag=t1"],
     ["marked popup name with an uppercase letter", "/marked/popup/Secret?tag=t1"],
     ["marked worker without a tag", "/marked/worker/public"],
+    ["marked worker embedOrigin with a path", "/marked/worker/public?tag=t1&embedOrigin=http%3A%2F%2Fb.test%2Fx"],
+    ["marked innerEmbed with nothing to embed it in", "/marked/page/public?tag=t1&innerEmbed=secret"],
+    ["marked innerEmbedOrigin with nothing to embed", "/marked/page/public?tag=t1&embed=m&innerEmbedOrigin=http%3A%2F%2Fb.test"],
+    ["marked innerEmbed that is not a name", "/marked/page/public?tag=t1&embed=m&innerEmbed=a%2Fb"],
+    ["marked shared worker without a tag", "/marked/shared-worker/public"],
+    ["marked shared worker script without from", "/marked/asset/shared-worker.js?tag=t1"],
     ["marked kinds name that is not a name", "/marked/kinds/a%2Fb?tag=t1"],
     ["marked websocket without a tag", "/marked/websocket/public"],
     ["marked socket without from", "/marked/socket?tag=t1"],
