@@ -1,6 +1,6 @@
 {
   "name": "web-fixtures",
-  "version": "0.41.0",
+  "version": "0.42.0",
   "description": "A programmable Fastify server for browser and HTTP integration tests.",
   "type": "module",
   "exports": {
