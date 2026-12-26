@@ -48,6 +48,10 @@ describe("scenarios URL contract", () => {
       "/marked/worker/public?tag=d10&embedOrigin=http%3A%2F%2Fb.test%3A8080",
     );
     expect(scenarios.markedSharedWorker("public", "d10")).toBe("/marked/shared-worker/public?tag=d10");
+    expect(scenarios.markedServiceWorker("synth", "public", "d10")).toBe("/marked/service-worker/synth/public?tag=d10");
+    expect(scenarios.markedServiceWorkerScript("synth", "public", "d10")).toBe(
+      "/marked/service-worker/synth/sw.js?from=public&tag=d10",
+    );
     expect(scenarios.markedAsset("shared-worker.js", "public", "d10")).toBe(
       "/marked/asset/shared-worker.js?from=public&tag=d10",
     );
@@ -158,6 +162,8 @@ describe("every scenario reaches the fixture", () => {
     ["markedOpener", scenarios.markedOpener("secret", "contract")],
     ["markedWorker", scenarios.markedWorker("public", "contract")],
     ["markedSharedWorker", scenarios.markedSharedWorker("public", "contract")],
+    ["markedServiceWorker", scenarios.markedServiceWorker("cache", "public", "contract")],
+    ["markedServiceWorkerScript", scenarios.markedServiceWorkerScript("cache", "public", "contract")],
     ["markedKinds", scenarios.markedKinds("public", "contract")],
     ["markedWebSocket", scenarios.markedWebSocket("public", "contract")],
     ["markedSocket", scenarios.markedSocket("public", "contract")],

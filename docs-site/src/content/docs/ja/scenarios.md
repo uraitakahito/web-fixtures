@@ -677,7 +677,23 @@ worker のスクリプトは `/marked/asset/worker.js?from=<name>&tag=<tag>` で
 スクリプトは `/marked/asset/shared-worker.js?from=<name>&tag=<tag>` で、`data.json` を `from=<name>-shared-worker` として取りに行く。
 ブラウザは shared worker を、ページのフレームや worker とは別に動かすので、それらだけを辿る消費者には見えない。
 
-### `/marked/kinds/:name?tag=` ― ふつうの fetch の外の要求
+### `/marked/service-worker/:kind/:name?tag=` ― service worker が答える頁
+
+`/marked/service-worker/<kind>/sw.js?from=<name>&tag=<tag>` を範囲 `/marked/service-worker/<kind>/` で登録し、
+worker がページを支配するのを 2 秒まで待ってから、`pixel.svg` を読み、`data.json` を `from=<name>` として取りに行く。
+worker は種類（`MARKED_SERVICE_WORKER_KINDS`）ごとの形で答える:
+
+| 種類 | worker がすること |
+|---|---|
+| `passthrough` | サーバに聞く（`respondWith(fetch(request))`） |
+| `cache` | install の間に `pixel.svg` と `data.json`（`from=<name>`）を cache に入れ（precache と同じ形）、cache から答える |
+| `synth` | `data.json` に、自分で作った本文 `{"from":"service-worker"}` で答える |
+| `rewrite` | `data.json` をサーバに聞き、`"rewritten": true` を足して返す |
+| `late-frame` | `synth` と同じく答えるが、ページを claim しない。ページは worker が有効になるのを待って iframe `/marked/service-worker/late-frame/frame/<name>?tag=` を足し、worker はその iframe を初めから支配し、iframe は `data.json` を `from=<name>-frame` として取りに行く |
+
+`synth` と `late-frame` は、`data.json` にサーバへ聞かずに答える。要求ログにそれが在れば、その要求は worker を通らなかった。
+service worker は secure context でしか登録できないので、localhost でない名前の素の http では、ブラウザにその origin を
+secure と扱わせる要がある（Chrome の `--unsafely-treat-insecure-origin-as-secure`）。印は持たない。
 
 読み込み時に `data.json` を 5 通りの仕方で、それぞれ `from=<name>-<kind>` として求める。
 beacon（`navigator.sendBeacon`。POST）、`keepalive` の fetch、`<link rel="prefetch">`、`<link rel="preload">`、`EventSource` の 5 つ。

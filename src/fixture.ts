@@ -22,10 +22,12 @@ import {
 import {
   MARKED_CONSOLE_METHODS,
   MARKED_CONSOLE_MODES,
+  MARKED_SERVICE_WORKER_KINDS,
   MARKED_WINDOW_WAYS,
   markedSearchTokens,
   markedTokens,
   type MarkedConsoleMode,
+  type MarkedServiceWorkerKind,
   type MarkedWindowWay,
 } from "./marked.js";
 import {
@@ -754,6 +756,74 @@ const markedSharedWorkerHtml = (name: string, tag: string): string =>
 const MARKED_WORKER_JS = `const q = new URLSearchParams(self.location.search);
 fetch("/marked/asset/data.json?from=" + q.get("from") + "-worker&tag=" + q.get("tag"));
 `;
+
+/**
+ * A page a service worker of `kind` controls (see `MARKED_SERVICE_WORKER_KINDS`).
+ * It registers the kind's script, waits until the worker controls it (up to 2
+ * seconds), and then loads `pixel.svg` and fetches `data.json` as `<name>`.
+ * `late-frame` waits until the worker is active and adds an iframe instead: the
+ * worker never claims the page, but controls the iframe made after it activated.
+ */
+const markedServiceWorkerHtml = (kind: MarkedServiceWorkerKind, name: string, tag: string): string => {
+  const scope = `/marked/service-worker/${kind}/`;
+  const then =
+    kind === "late-frame"
+      ? `await navigator.serviceWorker.ready;
+  const frame = document.createElement("iframe");
+  frame.src = "${scope}frame/${name}?tag=${tag}";
+  document.body.appendChild(frame);`
+      : `if (!navigator.serviceWorker.controller) {
+    await Promise.race([
+      new Promise((resolve) => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true })),
+      new Promise((resolve) => setTimeout(resolve, 2000)),
+    ]);
+  }
+  const img = new Image();
+  img.src = "/marked/asset/pixel.svg?from=${name}&tag=${tag}";
+  document.body.appendChild(img);
+  const answer = await fetch("/marked/asset/data.json?from=${name}&tag=${tag}");
+  document.body.append(await answer.text());`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>service worker</title></head><body><script>
+(async () => {
+  await navigator.serviceWorker.register("${scope}sw.js?from=${name}&tag=${tag}", { scope: "${scope}" });
+  ${then}
+})();
+</script></body></html>`;
+};
+
+/** The iframe a `late-frame` page adds. It fetches `data.json` as `<name>-frame`. */
+const markedServiceWorkerFrameHtml = (name: string, tag: string): string =>
+  `<!doctype html><html><head><meta charset="utf-8"><title>service worker frame</title></head><body><script>fetch("/marked/asset/data.json?from=${name}-frame&tag=${tag}")</script></body></html>`;
+
+/**
+ * The script of a service worker of `kind`. It reads `from` and `tag` from its
+ * own URL, so the `cache` kind can name what it caches.
+ */
+const markedServiceWorkerJs = (kind: MarkedServiceWorkerKind): string => {
+  const made = `new Response(JSON.stringify({ from: "service-worker" }), { headers: { "content-type": "application/json" } })`;
+  const fetchHandler: Record<MarkedServiceWorkerKind, string> = {
+    passthrough: `if (url.pathname.startsWith("/marked/asset/")) event.respondWith(fetch(event.request));`,
+    cache: `event.respondWith(caches.match(event.request).then((hit) => hit ?? fetch(event.request)));`,
+    synth: `if (url.pathname === "/marked/asset/data.json") event.respondWith(${made});`,
+    rewrite: `if (url.pathname === "/marked/asset/data.json") {
+    event.respondWith(fetch(event.request).then((r) => r.json()).then((body) => new Response(JSON.stringify({ ...body, rewritten: true }), { headers: { "content-type": "application/json" } })));
+  }`,
+    "late-frame": `if (url.pathname === "/marked/asset/data.json") event.respondWith(${made});`,
+  };
+  const install =
+    kind === "cache"
+      ? `event.waitUntil(caches.open("marked").then((cache) => cache.addAll([asset("pixel.svg"), asset("data.json")])).then(() => self.skipWaiting()));`
+      : `event.waitUntil(self.skipWaiting());`;
+  const activate = kind === "late-frame" ? "" : `self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));\n`;
+  return `const q = new URLSearchParams(self.location.search);
+const asset = (file) => "/marked/asset/" + file + "?from=" + q.get("from") + "&tag=" + q.get("tag");
+self.addEventListener("install", (event) => { ${install} });
+${activate}self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  ${fetchHandler[kind]}
+});
+`;
+};
 
 /** The shared worker's script. Like `MARKED_WORKER_JS`, but asks as `<from>-shared-worker`. */
 const MARKED_SHARED_WORKER_JS = `const q = new URLSearchParams(self.location.search);
@@ -1915,6 +1985,44 @@ export function buildFixture(): FastifyInstance {
     "/marked/shared-worker/:name",
     { schema: { params: slugs(["name"]), querystring: slugs(["tag"]) } },
     (request, reply) => reply.type("text/html").send(markedSharedWorkerHtml(request.params.name, request.query.tag)),
+  );
+
+  const serviceWorkerKind = { type: "string", enum: [...MARKED_SERVICE_WORKER_KINDS] } as const;
+
+  // The script sits in the scope's own directory, so the default scope is the one
+  // the page asks for and no Service-Worker-Allowed header is needed.
+  app.get<{ Params: { kind: MarkedServiceWorkerKind }; Querystring: { from: string; tag: string } }>(
+    "/marked/service-worker/:kind/sw.js",
+    {
+      schema: {
+        params: { type: "object", properties: { kind: serviceWorkerKind }, required: ["kind"] },
+        querystring: slugs(["from", "tag"]),
+      },
+    },
+    (request, reply) => reply.type("text/javascript").send(markedServiceWorkerJs(request.params.kind)),
+  );
+
+  app.get<{ Params: { kind: MarkedServiceWorkerKind; name: string }; Querystring: { tag: string } }>(
+    "/marked/service-worker/:kind/frame/:name",
+    {
+      schema: {
+        params: { type: "object", properties: { kind: { type: "string", enum: ["late-frame"] }, name: SLUG }, required: ["kind", "name"] },
+        querystring: slugs(["tag"]),
+      },
+    },
+    (request, reply) => reply.type("text/html").send(markedServiceWorkerFrameHtml(request.params.name, request.query.tag)),
+  );
+
+  app.get<{ Params: { kind: MarkedServiceWorkerKind; name: string }; Querystring: { tag: string } }>(
+    "/marked/service-worker/:kind/:name",
+    {
+      schema: {
+        params: { type: "object", properties: { kind: serviceWorkerKind, name: SLUG }, required: ["kind", "name"] },
+        querystring: slugs(["tag"]),
+      },
+    },
+    (request, reply) =>
+      reply.type("text/html").send(markedServiceWorkerHtml(request.params.kind, request.params.name, request.query.tag)),
   );
 
   app.get<{ Params: { name: string }; Querystring: { tag: string } }>(

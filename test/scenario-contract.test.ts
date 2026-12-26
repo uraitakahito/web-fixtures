@@ -102,6 +102,8 @@ describe("browser scenario input compatibility", () => {
     ],
     ["markedSharedWorker public", scenarios.markedSharedWorker("public", "rs5")],
     ["markedAsset shared-worker.js", scenarios.markedAsset("shared-worker.js", "public", "rs5")],
+    ["markedServiceWorker late-frame", scenarios.markedServiceWorker("late-frame", "public", "rs6")],
+    ["markedServiceWorkerScript late-frame", scenarios.markedServiceWorkerScript("late-frame", "public", "rs6")],
   ])("%s is not refused", async (name, path) => {
     // 404, 503 and 302 are all legitimate answers; 400 means a bound is too
     // tight and the submodule bump would break the downstream suite.

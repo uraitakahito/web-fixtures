@@ -91,6 +91,24 @@ export const MARKED_CONSOLE_MODES = ["writes", "silent"] as const;
 /** One of {@link MARKED_CONSOLE_MODES}. */
 export type MarkedConsoleMode = (typeof MARKED_CONSOLE_MODES)[number];
 
+/**
+ * The service workers of `/marked/service-worker`. Each answers the page's
+ * requests to `/marked/asset/` in its own way:
+ *
+ * - `passthrough` — asks the server (`respondWith(fetch(request))`).
+ * - `cache` — puts `pixel.svg` and `data.json` in its cache while it installs
+ *   (as a precache does) and answers from the cache.
+ * - `synth` — answers `data.json` with a body it makes, `{"from":"service-worker"}`.
+ * - `rewrite` — asks the server for `data.json` and adds `"rewritten": true`.
+ * - `late-frame` — like `synth`, but never claims the page: the page waits until
+ *   the worker is active and adds an iframe, which the worker controls from the
+ *   start, and the iframe fetches `data.json` as `<name>-frame`.
+ */
+export const MARKED_SERVICE_WORKER_KINDS = ["passthrough", "cache", "synth", "rewrite", "late-frame"] as const;
+
+/** One of {@link MARKED_SERVICE_WORKER_KINDS}. */
+export type MarkedServiceWorkerKind = (typeof MARKED_SERVICE_WORKER_KINDS)[number];
+
 // #region console-ways
 /** The console methods `/marked/console/writes` calls while its document loads, and again once it has. */
 export const MARKED_CONSOLE_METHODS = ["log", "info", "warn", "error"] as const;

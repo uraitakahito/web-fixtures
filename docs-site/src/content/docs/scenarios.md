@@ -733,7 +733,27 @@ Starts a shared worker on load. Its script is
 as `from=<name>-shared-worker`. A browser runs a shared worker apart from the
 page's frames and workers, so a consumer that follows only those never sees it.
 
-### `/marked/kinds/:name?tag=` — requests outside an ordinary fetch
+### `/marked/service-worker/:kind/:name?tag=` — a page a service worker answers for
+
+Registers `/marked/service-worker/<kind>/sw.js?from=<name>&tag=<tag>` with the
+scope `/marked/service-worker/<kind>/`, waits until the worker controls the page
+(up to 2 seconds), then loads `pixel.svg` and fetches `data.json` as
+`from=<name>`. The worker answers those requests in the way of its kind
+(`MARKED_SERVICE_WORKER_KINDS`):
+
+| kind | what the worker does |
+|---|---|
+| `passthrough` | asks the server (`respondWith(fetch(request))`) |
+| `cache` | caches `pixel.svg` and `data.json` (as `from=<name>`) while it installs, as a precache does, and answers from the cache |
+| `synth` | answers `data.json` with a body it makes, `{"from":"service-worker"}` |
+| `rewrite` | asks the server for `data.json` and adds `"rewritten": true` |
+| `late-frame` | answers like `synth`, but never claims the page: the page waits until the worker is active and adds the iframe `/marked/service-worker/late-frame/frame/<name>?tag=`, which the worker controls from the start and which fetches `data.json` as `from=<name>-frame` |
+
+`synth` and `late-frame` answer `data.json` without asking the server: when the
+request log holds it, the request did not go through the worker. A service
+worker registers only in a secure context, so over plain http on a name other
+than localhost the browser needs the origin treated as secure (Chrome's `--unsafely-treat-insecure-origin-as-secure`).
+Carries no token.
 
 Asks for `data.json` five ways on load, each as `from=<name>-<kind>`: a beacon
 (`navigator.sendBeacon`, a POST), a `keepalive` fetch, `<link rel="prefetch">`,

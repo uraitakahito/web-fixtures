@@ -10,7 +10,7 @@
  * Static scenarios are plain strings; parameterised ones are builder functions.
  * Prefix each with the fixture origin, e.g. `` `http://${ip}:8080` + scenarios.plainHtml ``.
  */
-import type { MarkedConsoleMode, MarkedWindowWay } from "./marked.js";
+import type { MarkedConsoleMode, MarkedServiceWorkerKind, MarkedWindowWay } from "./marked.js";
 
 /** How {@link scenarios.markedOpener} asks: which way, how often, how many times, and from where. */
 export interface MarkedOpenerOptions {
@@ -507,6 +507,26 @@ export const scenarios = {
    * a consumer that follows only the page's frames and workers misses.
    */
   markedSharedWorker: (name: string, tag: string): string => `/marked/shared-worker/${name}?tag=${tag}`,
+  /**
+   * A page a service worker of the given kind (see `MARKED_SERVICE_WORKER_KINDS`)
+   * controls. The page registers {@link scenarios.markedServiceWorkerScript} with
+   * the scope `/marked/service-worker/<kind>/`, waits until the worker controls it
+   * (up to 2 seconds; `late-frame` instead waits until the worker is active and
+   * then adds an iframe), and then loads `pixel.svg` and fetches `data.json` as
+   * `from=<name>`. Carries no token.
+   *
+   * The service worker answers some of those requests itself (`synth`), from its
+   * cache (`cache`), or by changing what the server sent (`rewrite`), so a
+   * consumer that lets the page's requests go through the worker sees other
+   * bodies than the server sent. `synth` and `late-frame` answer `data.json`
+   * without asking the server: when the request log holds it, the page's request
+   * did not go through the worker.
+   */
+  markedServiceWorker: (kind: MarkedServiceWorkerKind, name: string, tag: string): string =>
+    `/marked/service-worker/${kind}/${name}?tag=${tag}`,
+  /** The script the {@link scenarios.markedServiceWorker} page registers. Carries no token. */
+  markedServiceWorkerScript: (kind: MarkedServiceWorkerKind, name: string, tag: string): string =>
+    `/marked/service-worker/${kind}/sw.js?from=${name}&tag=${tag}`,
   /**
    * On load, asks for `data.json` in each of the ways of `MARKED_KINDS` — a
    * beacon, a `keepalive` fetch, prefetch and preload links, an `EventSource` —
