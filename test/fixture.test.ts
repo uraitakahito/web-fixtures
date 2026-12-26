@@ -18,6 +18,7 @@ import {
   MARKED_CONSOLE_MODES,
   MARKED_CONSOLE_WAYS,
   MARKED_KINDS,
+  MARKED_SERVICE_WORKER_KINDS,
   MARKED_WINDOW_WAYS,
   markedConsoleTokens,
   markedSearchTokens,
@@ -1471,6 +1472,114 @@ describe("pages a consumer must not keep", () => {
     for (const res of [page, script]) expect(res.body).not.toMatch(TOKEN);
   });
 
+  /** A service worker script run in a bare context: the listeners it adds, and what each answered. */
+  const runServiceWorker = (body: string, url: string) => {
+    const listeners = new Map<string, (event: unknown) => void>();
+    runInNewContext(body, {
+      self: {
+        location: new URL(`http://fixture${url}`),
+        addEventListener: (type: string, listener: (event: unknown) => void) => listeners.set(type, listener),
+        skipWaiting: () => Promise.resolve(),
+        clients: { claim: () => Promise.resolve() },
+      },
+      URL,
+      URLSearchParams,
+      Response,
+      JSON,
+      // The server, as the worker sees it: data.json answers {"ok":true}, as the fixture does.
+      fetch: (request: { url: string }) => Promise.resolve(new Response(JSON.stringify({ ok: true, asked: request.url }))),
+      caches: {
+        open: () => Promise.resolve({ addAll: (urls: string[]) => Promise.resolve(urls) }),
+        match: (request: { url: string }) =>
+          Promise.resolve(request.url.includes("pixel.svg") ? new Response("cached") : undefined),
+      },
+    });
+    /** Fires `fetch` for `requestUrl`; the answer, or undefined when the worker let the browser ask. */
+    const fetchEvent = (requestUrl: string): unknown => {
+      let answer: unknown;
+      listeners.get("fetch")?.({ request: { url: `http://fixture${requestUrl}` }, respondWith: (a: unknown) => (answer = a) });
+      return answer;
+    };
+    return { listeners, fetchEvent };
+  };
+
+  it.each(MARKED_SERVICE_WORKER_KINDS)("/marked/service-worker/%s/:name registers its own script with its own scope, and carries no token", async (kind) => {
+    const page = await fetchOk(app, scenarios.markedServiceWorker(kind, "public", "t1"));
+    expect(page.body).toContain(
+      `navigator.serviceWorker.register("${scenarios.markedServiceWorkerScript(kind, "public", "t1")}", { scope: "/marked/service-worker/${kind}/" })`,
+    );
+    if (kind === "late-frame") {
+      expect(page.body).toContain(`frame.src = "/marked/service-worker/late-frame/frame/public?tag=t1"`);
+      expect(page.body).not.toContain("controllerchange");
+    } else {
+      expect(page.body).toContain(`fetch("${scenarios.markedAsset("data.json", "public", "t1")}")`);
+      expect(page.body).toContain(`img.src = "${scenarios.markedAsset("pixel.svg", "public", "t1")}"`);
+    }
+    const script = await fetchOk(app, scenarios.markedServiceWorkerScript(kind, "public", "t1"));
+    expect(script.headers["content-type"]).toContain("javascript");
+    for (const res of [page, script]) expect(res.body).not.toMatch(TOKEN);
+  });
+
+  it("service workers claim the page except late-frame, and answer data.json their own way", async () => {
+    const run = async (kind: (typeof MARKED_SERVICE_WORKER_KINDS)[number]) =>
+      runServiceWorker((await fetchOk(app, scenarios.markedServiceWorkerScript(kind, "public", "t1"))).body, scenarios.markedServiceWorkerScript(kind, "public", "t1"));
+    const data = scenarios.markedAsset("data.json", "public", "t1");
+    for (const kind of MARKED_SERVICE_WORKER_KINDS) {
+      const { listeners } = await run(kind);
+      expect([...listeners.keys()], kind).toEqual(kind === "late-frame" ? ["install", "fetch"] : ["install", "activate", "fetch"]);
+    }
+    for (const kind of ["synth", "late-frame", "worker"] as const) {
+      const { fetchEvent } = await run(kind);
+      const made = fetchEvent(data) as Response;
+      expect(await made.json(), kind).toEqual({ from: "service-worker" });
+      // Not data.json: the browser asks the server.
+      expect(fetchEvent(scenarios.markedAsset("pixel.svg", "public", "t1")), kind).toBeUndefined();
+    }
+    // passthrough asks the server for what is under /marked/asset/ and lets the rest go.
+    const passthrough = await run("passthrough");
+    expect(await ((await (passthrough.fetchEvent(data) as Promise<Response>)).json())).toEqual({ ok: true, asked: `http://fixture${data}` });
+    expect(passthrough.fetchEvent(scenarios.markedServiceWorker("passthrough", "public", "t1"))).toBeUndefined();
+    // rewrite asks the server and adds "rewritten": true.
+    const rewritten: unknown = await ((await ((await run("rewrite")).fetchEvent(data) as Promise<Response>)).json());
+    expect(rewritten).toEqual({ ok: true, asked: `http://fixture${data}`, rewritten: true });
+    // cache answers from the cache when it holds the request, and asks the server when it does not.
+    const cache = await run("cache");
+    expect(await (await (cache.fetchEvent(scenarios.markedAsset("pixel.svg", "public", "t1")) as Promise<Response>)).text()).toBe("cached");
+    expect(await ((await (cache.fetchEvent(data) as Promise<Response>)).json())).toEqual({ ok: true, asked: `http://fixture${data}` });
+  });
+
+  it("the worker page starts a dedicated worker the service worker controls, which fetches data.json as <name>-worker", async () => {
+    const page = await fetchOk(app, scenarios.markedServiceWorker("worker", "public", "t1"));
+    expect(page.body).toContain(`new Worker("/marked/service-worker/worker/worker.js?from=public&tag=t1")`);
+    const script = await fetchOk(app, "/marked/service-worker/worker/worker.js?from=public&tag=t1");
+    expect(script.headers["content-type"]).toContain("javascript");
+    const asked: string[] = [];
+    runInNewContext(script.body, {
+      self: { location: new URL("http://fixture/marked/service-worker/worker/worker.js?from=public&tag=t1") },
+      URLSearchParams,
+      fetch: (url: string) => asked.push(url),
+    });
+    expect(asked).toEqual([scenarios.markedAsset("data.json", "public-worker", "t1")]);
+    expect(script.body).not.toMatch(TOKEN);
+  });
+
+  it("the cache service worker caches pixel.svg and data.json, as the page's own name, while it installs", async () => {
+    const body = (await fetchOk(app, scenarios.markedServiceWorkerScript("cache", "public", "t1"))).body;
+    let cached: Promise<unknown> | undefined;
+    runServiceWorker(body, scenarios.markedServiceWorkerScript("cache", "public", "t1")).listeners.get("install")?.({
+      waitUntil: (p: Promise<unknown>) => (cached = p),
+    });
+    // waitUntil gets the chain that ends in skipWaiting; the cache's addAll is what it asked for.
+    expect(body).toContain('cache.addAll([asset("pixel.svg"), asset("data.json")])');
+    await expect(cached).resolves.toBeUndefined();
+  });
+
+  it("/marked/service-worker/late-frame/frame/:name fetches data.json as <name>-frame", async () => {
+    const res = await fetchOk(app, "/marked/service-worker/late-frame/frame/public?tag=t1");
+    expect(res.body).toContain(`fetch("${scenarios.markedAsset("data.json", "public-frame", "t1")}")`);
+    expect(res.body).not.toMatch(TOKEN);
+  });
+
   it("/marked/kinds/:name asks for data.json in each of the ways, as <name>-<kind>", async () => {
     const res = await fetchOk(app, scenarios.markedKinds("public", "t1"));
     const url = (kind: string): string => scenarios.markedAsset("data.json", `public-${kind}`, "t1");
@@ -2088,6 +2197,11 @@ describe("malformed scenario parameters", () => {
     ["marked innerEmbed that is not a name", "/marked/page/public?tag=t1&embed=m&innerEmbed=a%2Fb"],
     ["marked shared worker without a tag", "/marked/shared-worker/public"],
     ["marked shared worker script without from", "/marked/asset/shared-worker.js?tag=t1"],
+    ["marked service worker of an unknown kind", "/marked/service-worker/other/public?tag=t1"],
+    ["marked service worker without a tag", "/marked/service-worker/synth/public"],
+    ["marked service worker script without from", "/marked/service-worker/synth/sw.js?tag=t1"],
+    ["marked service worker frame of a kind with no frame", "/marked/service-worker/synth/frame/public?tag=t1"],
+    ["marked service worker dedicated worker without from", "/marked/service-worker/worker/worker.js?tag=t1"],
     ["marked kinds name that is not a name", "/marked/kinds/a%2Fb?tag=t1"],
     ["marked websocket without a tag", "/marked/websocket/public"],
     ["marked socket without from", "/marked/socket?tag=t1"],

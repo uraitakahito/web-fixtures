@@ -19,6 +19,7 @@ export {
   MARKED_CONSOLE_MODES,
   MARKED_CONSOLE_WAYS,
   MARKED_KINDS,
+  MARKED_SERVICE_WORKER_KINDS,
   MARKED_WINDOW_WAYS,
   markedConsoleTokens,
   markedSearchTokens,
@@ -29,6 +30,7 @@ export {
   type MarkedConsoleWay,
   type MarkedKind,
   type MarkedSearchTokens,
+  type MarkedServiceWorkerKind,
   type MarkedTokens,
   type MarkedWindowWay,
 } from "./marked.js";
