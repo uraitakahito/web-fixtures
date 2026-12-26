@@ -621,6 +621,13 @@ together with `embed`; anything else is a 400. The embedded page's image and fet
 go to the instance that served it, and each entry in the request log carries
 `host`, the name the request came in under.
 
+`&innerEmbed=<inner>` makes the embedded page embed marked page `<inner>` in
+turn, and `&innerEmbedOrigin=<origin>` serves that one from another instance.
+`a` embedding `b` embedding `a` again puts a frame from the first site two
+levels down, inside a frame from another site — a frame a consumer reaches only
+by following the frames below the page's own. Nesting stops there. `innerEmbed`
+needs `embed`, and `innerEmbedOrigin` needs `innerEmbed`; anything else is a 400.
+
 ### `/marked/text/:name?tag=` — the tokens as `text/plain`
 
 The same three tokens, one per line. For a policy that decides by the
@@ -672,6 +679,18 @@ page.
 Starts a dedicated worker on load. The worker's script is
 `/marked/asset/worker.js?from=<name>&tag=<tag>`, and it fetches `data.json` as
 `from=<name>-worker` — a request from the worker, not from the page.
+
+`&embedOrigin=<origin>` starts the worker inside an iframe served by that
+origin, so the worker belongs to a frame from another site. The page then only
+holds the iframe. Only a bare origin is accepted (`http://name:port`, no path);
+anything else is a 400.
+
+### `/marked/shared-worker/:name?tag=` — a shared worker's own request
+
+Starts a shared worker on load. Its script is
+`/marked/asset/shared-worker.js?from=<name>&tag=<tag>`, and it fetches `data.json`
+as `from=<name>-shared-worker`. A browser runs a shared worker apart from the
+page's frames and workers, so a consumer that follows only those never sees it.
 
 ### `/marked/kinds/:name?tag=` — requests outside an ordinary fetch
 
@@ -759,7 +778,7 @@ among their lines.
 ### `/marked/asset/*`, `/marked/leaf` — what the page loads and links to
 
 `pixel.svg`, `data.json` (a beacon's POST to it is answered with 204), the
-worker's `worker.js`, and the link target. None of them carries a token.
+worker's `worker.js`, the shared worker's `shared-worker.js`, and the link target. None of them carries a token.
 
 ## Text a consumer has to keep as bytes
 

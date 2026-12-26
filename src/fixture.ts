@@ -616,6 +616,13 @@ ${n < MAX_HOPS ? `<a href="/links/trap/${String(n + 1)}">next day</a>` : ""}
  * happens there. The embedded page's image and fetch are relative, so they go
  * to the instance that served it.
  *
+ * `innerEmbed` makes the embedded page embed one more: its iframe's URL gets
+ * `embed=<innerEmbed>`, and `innerEmbedOrigin` becomes that page's
+ * `embedOrigin`. A page served by `a` that embeds `b` and, inside it, `a`
+ * again is how a consumer is asked to follow frames one level down, back on
+ * the first site. The innermost page has no `innerEmbed`, so nesting stops at
+ * two levels.
+ *
  * `&amp;` in the attributes and a bare `&` in the script are both deliberate:
  * attribute values are entity-decoded, script text is not.
  */
@@ -624,12 +631,17 @@ const markedPageHtml = (
   tag: string,
   embed: string | undefined,
   embedOrigin: string | undefined,
+  innerEmbed?: string,
+  innerEmbedOrigin?: string,
 ): string => {
   const t = markedTokens(name, tag);
+  const inner =
+    (innerEmbed === undefined ? "" : `&amp;embed=${innerEmbed}`) +
+    (innerEmbedOrigin === undefined ? "" : `&amp;embedOrigin=${encodeURIComponent(innerEmbedOrigin)}`);
   const frame =
     embed === undefined
       ? ""
-      : `\n<iframe src="${embedOrigin ?? ""}/marked/page/${embed}?tag=${tag}" width="320" height="240"></iframe>`;
+      : `\n<iframe src="${embedOrigin ?? ""}/marked/page/${embed}?tag=${tag}${inner}" width="320" height="240"></iframe>`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>${t.title}</title></head><body>
 <p id="text">${t.text}</p>
 <a href="/marked/leaf?tag=${tag}">${t.link}</a>
@@ -714,9 +726,26 @@ const timer = setInterval(() => { ask(); left -= 1; if (left <= 0) clearInterval
 /**
  * Starts a dedicated worker on load. The request under test is the worker's own
  * fetch, which comes from the worker rather than from the page.
+ *
+ * With `embedOrigin`, the page holds an iframe served by that origin and starts
+ * nothing itself; the worker starts inside the frame, which a browser from
+ * another site runs as a target of its own — so the worker belongs to the frame,
+ * not to the page.
  */
-const markedWorkerHtml = (name: string, tag: string): string =>
-  `<!doctype html><html><head><meta charset="utf-8"><title>worker</title></head><body><script>new Worker("/marked/asset/worker.js?from=${name}&tag=${tag}")</script></body></html>`;
+const markedWorkerHtml = (name: string, tag: string, embedOrigin: string | undefined): string =>
+  embedOrigin === undefined
+    ? `<!doctype html><html><head><meta charset="utf-8"><title>worker</title></head><body><script>new Worker("/marked/asset/worker.js?from=${name}&tag=${tag}")</script></body></html>`
+    : `<!doctype html><html><head><meta charset="utf-8"><title>worker host</title></head><body>
+<iframe src="${embedOrigin}/marked/worker/${name}?tag=${tag}" width="320" height="240"></iframe>
+</body></html>`;
+
+/**
+ * Starts a shared worker on load. A browser does not run a shared worker as a
+ * child of the page: it belongs to the browser, and a consumer that follows the
+ * page's own targets never sees it.
+ */
+const markedSharedWorkerHtml = (name: string, tag: string): string =>
+  `<!doctype html><html><head><meta charset="utf-8"><title>shared worker</title></head><body><script>new SharedWorker("/marked/asset/shared-worker.js?from=${name}&tag=${tag}")</script></body></html>`;
 
 /**
  * The worker's script. It reads `from` and `tag` from its own URL, so one script
@@ -724,6 +753,11 @@ const markedWorkerHtml = (name: string, tag: string): string =>
  */
 const MARKED_WORKER_JS = `const q = new URLSearchParams(self.location.search);
 fetch("/marked/asset/data.json?from=" + q.get("from") + "-worker&tag=" + q.get("tag"));
+`;
+
+/** The shared worker's script. Like `MARKED_WORKER_JS`, but asks as `<from>-shared-worker`. */
+const MARKED_SHARED_WORKER_JS = `const q = new URLSearchParams(self.location.search);
+fetch("/marked/asset/data.json?from=" + q.get("from") + "-shared-worker&tag=" + q.get("tag"));
 `;
 
 /**
@@ -1673,7 +1707,7 @@ export function buildFixture(): FastifyInstance {
   // Pages a consumer must not keep. See src/marked.ts.
   app.get<{
     Params: { name: string };
-    Querystring: { tag: string; embed?: string; embedOrigin?: string };
+    Querystring: { tag: string; embed?: string; embedOrigin?: string; innerEmbed?: string; innerEmbedOrigin?: string };
   }>(
     "/marked/page/:name",
     {
@@ -1681,18 +1715,19 @@ export function buildFixture(): FastifyInstance {
         params: slugs(["name"]),
         querystring: {
           type: "object",
-          properties: { tag: SLUG, embed: SLUG, embedOrigin: ORIGIN },
+          properties: { tag: SLUG, embed: SLUG, embedOrigin: ORIGIN, innerEmbed: SLUG, innerEmbedOrigin: ORIGIN },
           required: ["tag"],
-          // An origin with nothing to embed is not a page anyone can build.
+          // An origin with nothing to embed is not a page anyone can build, and
+          // neither is a page inside an iframe that is not there.
           // `dependencies`, not `dependentRequired`: Fastify's Ajv is draft-07,
           // and in strict mode the newer keyword fails the route at startup.
-          dependencies: { embedOrigin: ["embed"] },
+          dependencies: { embedOrigin: ["embed"], innerEmbed: ["embed"], innerEmbedOrigin: ["innerEmbed"] },
         },
       },
     },
     (request, reply) => {
-      const { tag, embed, embedOrigin } = request.query;
-      const html = markedPageHtml(request.params.name, tag, embed, embedOrigin);
+      const { tag, embed, embedOrigin, innerEmbed, innerEmbedOrigin } = request.query;
+      const html = markedPageHtml(request.params.name, tag, embed, embedOrigin, innerEmbed, innerEmbedOrigin);
       return reply.type("text/html").send(html);
     },
   );
@@ -1775,10 +1810,28 @@ export function buildFixture(): FastifyInstance {
     },
   );
 
-  app.get<{ Params: { name: string }; Querystring: { tag: string } }>(
+  app.get<{ Params: { name: string }; Querystring: { tag: string; embedOrigin?: string } }>(
     "/marked/worker/:name",
+    {
+      schema: {
+        params: slugs(["name"]),
+        querystring: {
+          type: "object",
+          properties: { tag: SLUG, embedOrigin: ORIGIN },
+          required: ["tag"],
+        },
+      },
+    },
+    (request, reply) =>
+      reply
+        .type("text/html")
+        .send(markedWorkerHtml(request.params.name, request.query.tag, request.query.embedOrigin)),
+  );
+
+  app.get<{ Params: { name: string }; Querystring: { tag: string } }>(
+    "/marked/shared-worker/:name",
     { schema: { params: slugs(["name"]), querystring: slugs(["tag"]) } },
-    (request, reply) => reply.type("text/html").send(markedWorkerHtml(request.params.name, request.query.tag)),
+    (request, reply) => reply.type("text/html").send(markedSharedWorkerHtml(request.params.name, request.query.tag)),
   );
 
   app.get<{ Params: { name: string }; Querystring: { tag: string } }>(
@@ -1905,6 +1958,12 @@ export function buildFixture(): FastifyInstance {
     "/marked/asset/worker.js",
     { schema: { querystring: slugs(["from", "tag"]) } },
     (_request, reply) => reply.type("text/javascript").send(MARKED_WORKER_JS),
+  );
+
+  app.get(
+    "/marked/asset/shared-worker.js",
+    { schema: { querystring: slugs(["from", "tag"]) } },
+    (_request, reply) => reply.type("text/javascript").send(MARKED_SHARED_WORKER_JS),
   );
 
   app.get(
