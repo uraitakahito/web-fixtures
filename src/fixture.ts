@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { IncomingHttpHeaders, IncomingMessage } from "node:http";
+import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { Readable, type Duplex } from "node:stream";
 import { gzipSync } from "node:zlib";
@@ -1236,6 +1236,38 @@ async function* slowBody(bytes: number, overMs: number): AsyncGenerator<Buffer> 
 }
 
 /**
+ * The answer `/stalled-body` writes: a `Content-Length` of `bytes`, the first
+ * `sendBytes` of them, and then nothing. The connection stays open for
+ * `holdMs` and is then cut, so the body never completes. A client that goes
+ * away first ends the wait.
+ *
+ * The hold is counted from when the `sendBytes` have left, not from when they
+ * were handed to the socket: a client that does not read (a page that stopped
+ * reading fills the browser's buffer, and then the browser stops reading the
+ * socket) would otherwise lose the end of them to a short hold.
+ *
+ * Written on the raw socket because a reply that ends short of its declared
+ * length is the point, and Fastify's `send` would end it.
+ */
+const writeStalledBody = (res: ServerResponse, bytes: number, sendBytes: number, holdMs: number): void => {
+  res.writeHead(200, {
+    "content-type": "text/plain",
+    "content-length": String(bytes),
+    "cache-control": "no-store",
+  });
+  let cut: ReturnType<typeof setTimeout> | undefined;
+  res.write(Buffer.alloc(sendBytes, 0x61), () => {
+    if (res.destroyed) return;
+    cut = setTimeout(() => {
+      res.destroy();
+    }, holdMs);
+  });
+  res.on("close", () => {
+    clearTimeout(cut);
+  });
+};
+
+/**
  * One request as it arrived, for `/__requests`.
  *
  * A bounded set of headers, not all of them. Recording everything makes the
@@ -1425,6 +1457,13 @@ export function buildFixture(): FastifyInstance {
 
   // Per-URL request counter for retry/throughput assertions (/__request-counts).
   const hits = new Map<string, number>();
+  // `/stalled-body` answers still held open. A connection in use keeps a closing
+  // server waiting, so closing cuts them instead of waiting out their hold.
+  const stalled = new Set<ServerResponse>();
+  app.addHook("preClose", (done) => {
+    for (const res of stalled) res.destroy();
+    done();
+  });
   // Per-key failure counter backing /fails-then-succeeds.
   const failureCounts = new Map<string, number>();
   // Per-kind-and-key read counter backing /changing/*.
@@ -2229,6 +2268,32 @@ export function buildFixture(): FastifyInstance {
       const bytes = request.query.bytes ?? 65_536;
       const overMs = request.query.overMs ?? 5_000;
       return reply.type("text/plain").send(Readable.from(slowBody(bytes, overMs)));
+    },
+  );
+
+  // A body that starts and never finishes (src/scenarios.ts). The declared
+  // length has to be more than is sent, or the body would be whole.
+  app.get<{ Querystring: { bytes?: number; sendBytes?: number; holdMs?: number } }>(
+    "/stalled-body",
+    {
+      schema: {
+        querystring: numbers({ bytes: [1, MAX_BODY_BYTES], sendBytes: [0, MAX_BODY_BYTES], holdMs: [0, MAX_DELAY_MS] }),
+      },
+    },
+    (request, reply) => {
+      // Above a 1 MiB cap on bodies: a consumer that reads bodies up to its cap reads one of exactly that length.
+      const bytes = request.query.bytes ?? 2 * 1_048_576;
+      const sendBytes = request.query.sendBytes ?? 65_536;
+      const holdMs = request.query.holdMs ?? 30_000;
+      if (sendBytes >= bytes) {
+        return reply.code(400).send({ error: "sendBytes must be less than bytes, or the body would be whole" });
+      }
+      reply.hijack();
+      const res = reply.raw;
+      stalled.add(res);
+      res.on("close", () => stalled.delete(res));
+      writeStalledBody(res, bytes, sendBytes, holdMs);
+      return reply;
     },
   );
 

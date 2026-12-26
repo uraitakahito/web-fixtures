@@ -13,6 +13,7 @@ describe("scenarios URL contract", () => {
     expect(scenarios.exemptStatus(2)).toBe("/exempt/status/2");
     expect(scenarios.largeBody(2048)).toBe("/large-body?bytes=2048");
     expect(scenarios.slowBody(100, 500)).toBe("/slow-body?bytes=100&overMs=500");
+    expect(scenarios.stalledBody(1000, 100, 500)).toBe("/stalled-body?bytes=1000&sendBytes=100&holdMs=500");
     expect(scenarios.fetchLate(0, 5000)).toBe("/fetch-late?afterMs=0&takesMs=5000");
     expect(scenarios.ticker()).toBe("/ticker?periodMs=250&forMs=30000");
     expect(scenarios.ticker(50, 100)).toBe("/ticker?periodMs=50&forMs=100");
@@ -126,6 +127,7 @@ describe("every scenario reaches the fixture", () => {
     ["slowResponse", scenarios.slowResponse(50)],
     ["slowBody", scenarios.slowBody(64, 20)],
     ["largeBody", scenarios.largeBody(256)],
+    ["stalledBody", scenarios.stalledBody(256, 16, 0)],
     ["largeStorage", scenarios.largeStorage(2048)],
     ["httpStatus", scenarios.httpStatus(503)],
     ["serverRedirectChain", scenarios.serverRedirectChain(2)],
@@ -183,8 +185,17 @@ describe("every scenario reaches the fixture", () => {
     expect(STATIC.length + BUILT.length).toBe(Object.keys(scenarios).length);
   });
 
+  // Answers that are cut on purpose before their body completes. inject() rejects
+  // them, and a path that is not served would answer 404 instead, so the cut is
+  // what shows the scenario reached the fixture.
+  const CUT = new Set(["stalledBody"]);
+
   // 302 and 503 are correct answers here, so the assertion is about existence.
   it.each([...STATIC, ...BUILT])("%s is served", async (name, path) => {
+    if (CUT.has(name)) {
+      await expect(app.inject(path), `${name} → ${path}`).rejects.toThrow("response destroyed before completion");
+      return;
+    }
     const res = await app.inject(path);
     expect(res.statusCode, `${name} → ${path}`).not.toBe(404);
   });

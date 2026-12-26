@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { get } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createContext, runInContext, runInNewContext } from "node:vm";
 import { gunzipSync, gzipSync } from "node:zlib";
@@ -186,6 +187,65 @@ describe("controllable responses", () => {
     const res = await fetchOk(app, "/streamed-document?images=2&imageMs=10&tailMs=20&via=script");
     expect(res.body).toContain('location.href = "/streamed-document?images=2&imageMs=10&tailMs=20"');
     expect(res.body).not.toContain("<img");
+  });
+
+  /** Reads `/stalled-body` from the listening fixture: the declared length, what arrived, and how it ended. */
+  const readStalled = async (path: string): Promise<{ declared: string | undefined; received: number; ended: "end" | "aborted" }> => {
+    // inject() never sees the socket cut, so this listens for real.
+    await app.listen({ port: 0, host: "127.0.0.1" });
+    const { port } = app.server.address() as AddressInfo;
+    return new Promise((resolve, reject) => {
+      get(`http://127.0.0.1:${String(port)}${path}`, (res) => {
+        let received = 0;
+        res.on("data", (chunk: Buffer) => {
+          received += chunk.length;
+        });
+        res.on("end", () => {
+          resolve({ declared: res.headers["content-length"], received, ended: "end" });
+        });
+        res.on("aborted", () => {
+          resolve({ declared: res.headers["content-length"], received, ended: "aborted" });
+        });
+        res.on("error", () => undefined);
+      }).on("error", reject);
+    });
+  };
+
+  it("/stalled-body declares the whole length, sends only the start, and cuts the connection after holdMs", async () => {
+    const started = Date.now();
+    const res = await readStalled("/stalled-body?bytes=1000&sendBytes=100&holdMs=200");
+    expect(res).toEqual({ declared: "1000", received: 100, ended: "aborted" });
+    // Held, not cut at once: a consumer that stops within holdMs stops in the middle of the body
+    expect(Date.now() - started).toBeGreaterThanOrEqual(150);
+  });
+
+  it("/stalled-body sends all of a large start before the hold begins, even with holdMs=0", async () => {
+    // Counting the hold from the write call, not from when the bytes left, cut this short of sendBytes.
+    const res = await readStalled(`/stalled-body?bytes=${String(16 * 1024 * 1024)}&sendBytes=${String(8 * 1024 * 1024)}&holdMs=0`);
+    expect(res).toEqual({ declared: String(16 * 1024 * 1024), received: 8 * 1024 * 1024, ended: "aborted" });
+  });
+
+  it("/stalled-body does not keep a closing fixture waiting out the hold", async () => {
+    await app.listen({ port: 0, host: "127.0.0.1" });
+    const { port } = app.server.address() as AddressInfo;
+    const ended = new Promise<void>((resolve, reject) => {
+      get(`http://127.0.0.1:${String(port)}/stalled-body?bytes=1000&sendBytes=100&holdMs=30000`, (res) => {
+        res.once("data", () => {
+          const started = Date.now();
+          void app.close().then(() => {
+            expect(Date.now() - started).toBeLessThan(1000);
+            resolve();
+          }, reject);
+        });
+        res.on("error", () => undefined);
+      }).on("error", reject);
+    });
+    await ended;
+  });
+
+  it("/stalled-body with sendBytes=0 sends the head and no body at all", async () => {
+    const res = await readStalled("/stalled-body?bytes=10&sendBytes=0&holdMs=0");
+    expect(res).toEqual({ declared: "10", received: 0, ended: "aborted" });
   });
 
   it("/slow-body trickles the requested number of bytes", async () => {
@@ -1979,6 +2039,10 @@ describe("malformed scenario parameters", () => {
     ["storage bytes not a number", "/large-storage?bytes=abc"],
     ["storage bytes over the quota-derived ceiling", "/large-storage?bytes=67108864"],
     ["slow-body overMs not a number", "/slow-body?bytes=10&overMs=abc"],
+    ["stalled-body sending the whole declared length", "/stalled-body?bytes=10&sendBytes=10"],
+    ["stalled-body sending more than the declared length", "/stalled-body?bytes=10&sendBytes=11"],
+    ["stalled-body bytes of 0", "/stalled-body?bytes=0&sendBytes=0"],
+    ["stalled-body holdMs over the ceiling", "/stalled-body?holdMs=120001"],
     ["streamed-document images over the ceiling", "/streamed-document?images=51"],
     ["streamed-document tailMs over the ceiling", "/streamed-document?tailMs=30001"],
     ["streamed-document via not a known way", "/streamed-document?via=meta"],

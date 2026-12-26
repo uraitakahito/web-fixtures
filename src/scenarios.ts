@@ -103,6 +103,22 @@ export const scenarios = {
   /** Responds with a body of `bytes` bytes — exercises response-size caps. */
   largeBody: (bytes: number): string => `/large-body?bytes=${String(bytes)}`,
   /**
+   * Declares a `Content-Length` of `bytes`, sends the first `sendBytes`, and
+   * then sends nothing more: the connection stays open for `holdMs` and is then
+   * cut, so the body never completes. Declare more than the consumer's cap on
+   * a body: a consumer that reads bodies up to its cap reads one of exactly that
+   * length.
+   *
+   * Unlike {@link scenarios.slowBody} the length is declared, so a consumer that
+   * checks it can tell up front that the body is large; unlike
+   * {@link scenarios.largeBody} the body cannot finish while the client is not
+   * reading. For "the response was still arriving when the consumer stopped
+   * recording": a consumer that stops within `holdMs` always stops in the
+   * middle of this body, however fast the browser reads.
+   */
+  stalledBody: (bytes: number, sendBytes: number, holdMs: number): string =>
+    `/stalled-body?bytes=${String(bytes)}&sendBytes=${String(sendBytes)}&holdMs=${String(holdMs)}`,
+  /**
    * `bytes` bytes that travel as a few kilobytes of gzip — small on the wire,
    * large once decoded.
    *
