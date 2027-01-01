@@ -30,6 +30,17 @@ allowBuilds:
 # 差分も事故も小さい。
 enablePrePostScripts: true
 
+overrides:
+  # @fastify/static（ここで入る 10.1.12 も、安定版で最新の 11.0.0 も）が glob を ^14 に留めている。glob の
+  # GHSA-ph72-6qx5-m2gq（修正は 15.0.5）と GHSA-w4g8-mp59-hhc3（修正は 15.0.14）は、14 系に直ったバージョンが
+  # 無い。glob 15 で破る変更は、stream の API を消したこと・Node 20 以上・withFileTypes の Path・iterate の返す型
+  # （glob の changelog）。@fastify/static が呼ぶのは glob()（cwd・absolute・follow・nodir・dot・ignore）だけで、
+  # どれにも当たらない。しかも呼ぶのは wildcard: false の時だけで、src/fixture.ts は wildcard を書かない（既定の
+  # true）ので、今は glob を呼ばない（CAPTURE-621）。
+  # 外す条件: @fastify/static が glob ^15 を要求する安定版を出したとき（`npm view @fastify/static dependencies.glob`。
+  # 12.0.0-rc.0 が ^15）。
+  "@fastify/static>glob": "^15.0.14"
+
 # audit から外す勧告。外すのは、上流が修正版を受け取れず、override でも越えられないものだけ。
 # 1 件ごとに、なぜ越えられないかと、外す条件を書く。
 auditConfig:
