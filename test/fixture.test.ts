@@ -2293,7 +2293,7 @@ describe("warc rollover pages", () => {
   });
 });
 
-describe("窓と DPR で絵の版を選ぶページ（CAPTURE-422）", () => {
+describe("窓と DPR で絵の候補を選ぶページ（CAPTURE-422）", () => {
   /** The windows the checks below open: the capture's, both sides of every band, and Retina. */
   const WINDOWS: ViewportWindow[] = [
     { width: 1280, height: 800, dpr: 1 },

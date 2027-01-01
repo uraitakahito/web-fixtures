@@ -73,7 +73,7 @@ jobs:
           cache: npm
           cache-dependency-path: docs-site/package-lock.json
 
-      # docs-site/package-lock.json に、公開から 72 時間に満たない版が無いか（CAPTURE-519）。npm ci は lock の版を照らさないので、入れる前に見る。
+      # docs-site/package-lock.json に、公開から 72 時間に満たないバージョンが無いか（CAPTURE-519）。npm ci は lock のバージョンを照らさないので、入れる前に見る。
       - name: Verify minimum dependency age before installation
         run: node scripts/npm-lock-age.mjs docs-site/package-lock.json
 
